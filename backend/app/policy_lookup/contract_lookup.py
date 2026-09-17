@@ -44,8 +44,12 @@ def check_contract_compliance(
     now = datetime.now(timezone.utc)
 
     # 1. Validity expiration check
-    if contract.valid_until and contract.valid_until < now:
-        violations.append(f"Contract expired on {contract.valid_until.strftime('%Y-%m-%d')}.")
+    if contract.valid_until:
+        valid_until = contract.valid_until
+        if valid_until.tzinfo is None:
+            valid_until = valid_until.replace(tzinfo=timezone.utc)
+        if valid_until < now:
+            violations.append(f"Contract expired on {valid_until.strftime('%Y-%m-%d')}.")
 
     # 2. MOQ violation
     if allocated_quantity < contract.min_order_qty:
