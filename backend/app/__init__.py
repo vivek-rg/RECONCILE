@@ -1,1 +1,2 @@
-"""RECONCILE Application Package"""
+"""RECONCILE v3 Backend Application Package."""
+__version__ = "3.0.0"
