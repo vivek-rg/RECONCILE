@@ -1,35 +1,45 @@
+"""FastAPI Main Application Entrypoint for RECONCILE v3."""
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.api.v1.router import api_router
-from app.core.config import settings
+
+from app.config import settings
+from app.api.routes_suppliers import router as suppliers_router
+from app.api.routes_dashboard import router as dashboard_router
 
 app = FastAPI(
-    title=settings.PROJECT_NAME,
-    version=settings.PROJECT_VERSION,
-    description="AI-Driven Autonomous Supply Chain Intelligence, Optimization & Automation Platform",
+    title=settings.APP_NAME,
+    version="3.0.0",
+    description="RECONCILE v3: Policy-Governed Decision Engine for MSME Manufacturers",
     openapi_url=f"{settings.API_V1_STR}/openapi.json",
     docs_url=f"{settings.API_V1_STR}/docs",
     redoc_url=f"{settings.API_V1_STR}/redoc",
 )
 
-# Setup CORS
-if settings.BACKEND_CORS_ORIGINS:
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=settings.BACKEND_CORS_ORIGINS,
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
+# Setup CORS for Frontend
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
-# Include API Router
-app.include_router(api_router, prefix=settings.API_V1_STR)
+# Register API Routers
+app.include_router(suppliers_router, prefix=settings.API_V1_STR, tags=["Suppliers & Products"])
+app.include_router(dashboard_router, prefix=settings.API_V1_STR, tags=["Executive Dashboard"])
 
 
 @app.get("/")
 async def root():
     return {
-        "platform": "RECONCILE",
-        "description": "AI-Driven Autonomous Supply Chain Intelligence, Optimization & Automation Platform",
+        "platform": "RECONCILE v3",
+        "description": "Policy-governed decision engine for MSME manufacturers",
         "api_docs": f"{settings.API_V1_STR}/docs",
+        "status": "healthy"
     }
+
+
+@app.get("/health")
+async def health_check():
+    return {"status": "ok", "version": "3.0.0"}
