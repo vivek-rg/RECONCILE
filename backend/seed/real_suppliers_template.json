@@ -1,0 +1,68 @@
+[
+  {
+    "name": "Apex Precision Box & Corrugated (Pilot Partner 1)",
+    "category": "Packaging Materials",
+    "location": "Dallas, TX",
+    "lat": 32.7767,
+    "lng": -96.7970,
+    "capacity": 180000.0,
+    "status": "active",
+    "reliability_score": 0.98,
+    "contact_email": "pilot1@apexprecisionpackaging.example.com",
+    "contact_whatsapp": "+15550192834",
+    "products": [
+      {
+        "product_name": "Heavy-Duty Corrugated Shipping Boxes (24x18x18)",
+        "price": 17.90,
+        "lead_time_days": 4,
+        "capacity": 50000.0,
+        "min_order_qty": 100.0
+      },
+      {
+        "product_name": "Reinforced Kraft Packing Tape (3-inch)",
+        "price": 26.50,
+        "lead_time_days": 3,
+        "capacity": 30000.0,
+        "min_order_qty": 50.0
+      }
+    ],
+    "contracts": {
+      "min_order_qty": 100.0,
+      "max_order_qty": 80000.0,
+      "exclusivity_terms": "Standard non-exclusive pilot agreement"
+    }
+  },
+  {
+    "name": "Vanguard EcoWrap & Packaging (Pilot Partner 2)",
+    "category": "Packaging Materials",
+    "location": "Fort Worth, TX",
+    "lat": 32.7555,
+    "lng": -97.3308,
+    "capacity": 140000.0,
+    "status": "active",
+    "reliability_score": 0.96,
+    "contact_email": "pilot2@vanguardecowrap.example.com",
+    "contact_whatsapp": "+15550192835",
+    "products": [
+      {
+        "product_name": "Biodegradable Bubble Wrap Rolls (500ft)",
+        "price": 39.80,
+        "lead_time_days": 5,
+        "capacity": 40000.0,
+        "min_order_qty": 50.0
+      },
+      {
+        "product_name": "Industrial High-Tensile Stretch Film (80 Gauge)",
+        "price": 32.20,
+        "lead_time_days": 4,
+        "capacity": 35000.0,
+        "min_order_qty": 100.0
+      }
+    ],
+    "contracts": {
+      "min_order_qty": 50.0,
+      "max_order_qty": 60000.0,
+      "exclusivity_terms": "Preferred tier discount for pilot volume"
+    }
+  }
+]
