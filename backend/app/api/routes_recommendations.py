@@ -82,3 +82,148 @@ async def get_recommendation_detail(
     if not rec:
         raise HTTPException(status_code=404, detail="Recommendation not found")
     return rec
+
+
+@router.post("/recommendations/{recommendation_id}/evaluate-policy")
+async def evaluate_recommendation_policy(
+    recommendation_id: str,
+    db: AsyncSession = Depends(get_async_db),
+):
+    """Evaluate deterministic governance rules and trigger auto-execution if compliant."""
+    from app.policy.policy_engine import policy_engine
+    from app.execution.po_generator import generate_draft_purchase_orders
+    from app.execution.notifier import notify_approval_decision
+
+    sync_db = get_sync_db()
+    try:
+        rec = sync_db.query(Recommendation).filter(Recommendation.id == recommendation_id).first()
+        if not rec:
+            raise HTTPException(status_code=404, detail="Recommendation not found")
+
+        decision = policy_engine.evaluate_policy(rec, db=sync_db)
+        created_pos = []
+        if decision.can_auto_proceed and not rec.action_json.get("is_no_action", False):
+            created_pos = generate_draft_purchase_orders(
+                recommendation_id=rec.id,
+                approved_by="SYSTEM_AUTO_POLICY",
+                db=sync_db
+            )
+            notify_approval_decision(
+                recommendation=rec,
+                decision_type="auto_approved",
+                actor="SYSTEM_AUTO_POLICY",
+                db=sync_db
+            )
+
+        return {
+            "recommendation_id": rec.id,
+            "policy_decision": decision.model_dump(),
+            "auto_executed": decision.can_auto_proceed,
+            "created_po_ids": [po.id for po in created_pos]
+        }
+    finally:
+        sync_db.close()
+
+
+@router.post("/recommendations/{recommendation_id}/approve", response_model=RecommendationResponse)
+async def approve_recommendation(
+    recommendation_id: str,
+    payload: Optional[dict] = None,
+    db: AsyncSession = Depends(get_async_db),
+):
+    """Explicitly approve a sourcing recommendation and generate draft POs."""
+    from app.execution.po_generator import generate_draft_purchase_orders
+    from app.execution.notifier import notify_approval_decision
+
+    actor = (payload or {}).get("approved_by", "PROCUREMENT_MANAGER")
+    sync_db = get_sync_db()
+    try:
+        rec = sync_db.query(Recommendation).filter(Recommendation.id == recommendation_id).first()
+        if not rec:
+            raise HTTPException(status_code=404, detail="Recommendation not found")
+
+        created_pos = generate_draft_purchase_orders(
+            recommendation_id=rec.id,
+            approved_by=actor,
+            db=sync_db,
+            force_manual_approval=True
+        )
+        notify_approval_decision(
+            recommendation=rec,
+            decision_type="approved",
+            actor=actor,
+            db=sync_db
+        )
+    finally:
+        sync_db.close()
+
+    query = (
+        select(Recommendation)
+        .options(selectinload(Recommendation.actions), selectinload(Recommendation.rfq_messages))
+        .where(Recommendation.id == recommendation_id)
+    )
+    result = await db.execute(query)
+    return result.scalars().first()
+
+
+@router.post("/recommendations/{recommendation_id}/reject", response_model=RecommendationResponse)
+async def reject_recommendation(
+    recommendation_id: str,
+    payload: Optional[dict] = None,
+    db: AsyncSession = Depends(get_async_db),
+):
+    """Explicitly reject a sourcing recommendation and record audit trail."""
+    from datetime import datetime, timezone
+    from app.models.action import Action
+    from app.models.audit_log import AuditLog
+    from app.execution.notifier import notify_approval_decision
+
+    actor = (payload or {}).get("rejected_by", "PROCUREMENT_MANAGER")
+    reason = (payload or {}).get("reason", "Rejected by procurement manager")
+
+    sync_db = get_sync_db()
+    try:
+        rec = sync_db.query(Recommendation).filter(Recommendation.id == recommendation_id).first()
+        if not rec:
+            raise HTTPException(status_code=404, detail="Recommendation not found")
+
+        rec.status = "rejected"
+        action = Action(
+            recommendation_id=rec.id,
+            status="rejected",
+            approved_by=actor,
+            timestamp=datetime.now(timezone.utc),
+            result_json={"rejection_reason": reason}
+        )
+        sync_db.add(action)
+        sync_db.flush()
+
+        audit = AuditLog(
+            event_id=rec.disruption_event_id,
+            recommendation_id=rec.id,
+            action_id=action.id,
+            actor="REJECTION_HANDLER",
+            description=f"Recommendation {rec.id} rejected by [{actor}]. Reason: {reason}",
+            timestamp=datetime.now(timezone.utc)
+        )
+        sync_db.add(audit)
+        sync_db.commit()
+
+        notify_approval_decision(
+            recommendation=rec,
+            decision_type="rejected",
+            actor=actor,
+            db=sync_db,
+            action_id=action.id
+        )
+    finally:
+        sync_db.close()
+
+    query = (
+        select(Recommendation)
+        .options(selectinload(Recommendation.actions), selectinload(Recommendation.rfq_messages))
+        .where(Recommendation.id == recommendation_id)
+    )
+    result = await db.execute(query)
+    return result.scalars().first()
+
