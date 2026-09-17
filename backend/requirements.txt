@@ -1,4 +1,4 @@
-# Web Framework & API
+# FastAPI & Async Web Framework
 fastapi>=0.111.0
 uvicorn[standard]>=0.30.0
 pydantic>=2.7.0
@@ -11,21 +11,24 @@ asyncpg>=0.29.0
 aiosqlite>=0.20.0
 alembic>=1.13.0
 greenlet>=3.0.3
+psycopg2-binary>=2.9.9
 
-# Optimization
+# Optimization & Statistics
 ortools>=9.10.4067
 scipy>=1.13.0
 numpy>=1.26.4
 pandas>=2.2.2
 
-# AI Agents & Reasoning
-langchain-core>=0.2.0
-langgraph>=0.1.0
+# LLM & Communications
+anthropic>=0.25.0
+twilio>=9.0.0
 httpx>=0.27.0
+apscheduler>=3.10.4
 
-# Security & Auth
+# Security & Utilities
 python-jose[cryptography]>=3.3.0
 passlib[bcrypt]>=1.7.4
+python-dotenv>=1.0.0
 
 # Testing & Quality
 pytest>=8.2.0
