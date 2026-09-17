@@ -8,6 +8,7 @@ from app.api.routes_suppliers import router as suppliers_router
 from app.api.routes_dashboard import router as dashboard_router
 from app.api.routes_events import router as events_router
 from app.api.routes_intelligence import router as intelligence_router
+from app.api.routes_recommendations import router as recommendations_router
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -32,6 +33,7 @@ app.include_router(suppliers_router, prefix=settings.API_V1_STR, tags=["Supplier
 app.include_router(dashboard_router, prefix=settings.API_V1_STR, tags=["Executive Dashboard"])
 app.include_router(events_router, prefix=settings.API_V1_STR, tags=["Disruption Events & Signal Ingestion"])
 app.include_router(intelligence_router, prefix=settings.API_V1_STR, tags=["Intelligence & Impact Engine"])
+app.include_router(recommendations_router, prefix=settings.API_V1_STR, tags=["Optimization & Recommendations"])
 
 
 @app.get("/")
