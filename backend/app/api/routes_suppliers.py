@@ -1,6 +1,7 @@
 """FastAPI routes for Supplier and Product directory."""
 
 from typing import List, Optional
+from pydantic import BaseModel
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -66,3 +67,38 @@ async def list_products(
     result = await db.execute(query)
     products = result.scalars().all()
     return products
+
+
+class RecordOutcomeRequest(BaseModel):
+    po_id: str
+    delivered_on_time: bool = True
+    delivered_at_quoted_price: bool = True
+    quality_passed: bool = True
+    actor: str = "RECEIVING_INSPECTION"
+
+
+@router.post("/suppliers/outcomes")
+async def record_delivery_outcome(
+    payload: RecordOutcomeRequest,
+    db: AsyncSession = Depends(get_async_db),
+):
+    """Record actual PO delivery outcome and update supplier reliability score via feedback loop."""
+    from app.db.session import get_sync_db
+    from app.feedback.feedback_loop import record_order_delivery_outcome
+
+    sync_db = get_sync_db()
+    try:
+        outcome = record_order_delivery_outcome(
+            po_id=payload.po_id,
+            delivered_on_time=payload.delivered_on_time,
+            delivered_at_quoted_price=payload.delivered_at_quoted_price,
+            quality_passed=payload.quality_passed,
+            db=sync_db,
+            actor=payload.actor
+        )
+        return outcome
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    finally:
+        sync_db.close()
+
