@@ -26,15 +26,15 @@ def compute_z_score(value: float, history: List[float], fallback_mean: float = 2
         std = max(0.5, mean * 0.10)
     else:
         mean = float(np.mean(history))
-        std = float(np.std(history, ddof=1))
-        if std == 0.0:
-            std = max(0.5, mean * 0.05)
+        raw_std = float(np.std(history, ddof=1))
+        # Ensure minimum realistic variance floor of 5% of mean
+        std = max(0.5, raw_std, mean * 0.05)
 
-    z_score = (value - mean) / std
+    z_score = (value - mean) / std if std > 0 else 0.0
     pct_deviation = ((value - mean) / mean) * 100.0 if mean > 0 else 0.0
 
-    # Flag as anomaly if |z| >= 2.0 or percentage deviation >= +25%
-    is_anomaly = bool(abs(z_score) >= 2.0 or pct_deviation >= 25.0 or pct_deviation <= -35.0)
+    # Flag as anomaly if |z| >= 2.5 or percentage deviation >= +25% or <= -35%
+    is_anomaly = bool(abs(z_score) >= 2.5 or pct_deviation >= 25.0 or pct_deviation <= -35.0)
 
     return {
         "value": value,

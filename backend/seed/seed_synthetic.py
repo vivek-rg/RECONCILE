@@ -90,6 +90,7 @@ def seed_synthetic_data():
     try:
         # 1. Clean existing synthetic packaging data to guarantee idempotency
         print("Ensuring clean synthetic data baseline...")
+        Base.metadata.create_all(bind=sync_engine)
         db.query(AuditLog).filter(AuditLog.actor == "SEED_SYNTHETIC").delete()
         db.query(AffectedOrder).delete()
         db.query(DisruptionEvent).filter(DisruptionEvent.data_provenance == "synthetic").delete()
@@ -208,8 +209,10 @@ def seed_synthetic_data():
 
             po_total = 0.0
             for prod in product_entities[:3]:
+                # Find matching supplier product
+                sp = db.query(SupplierProduct).filter_by(supplier_id=primary_houston.id, product_id=prod.id).first()
+                item_price = round(sp.price * random.uniform(0.98, 1.02), 2) if sp else 18.50
                 qty = random.choice([1500.0, 2500.0, 4000.0])
-                item_price = 18.50
                 po_total += qty * item_price
                 poi = PurchaseOrderItem(
                     po_id=po.id,
@@ -222,6 +225,7 @@ def seed_synthetic_data():
 
         # Create historical delivered POs across Midwest and Southeast suppliers
         for supp in supplier_entities[1:]:
+            supp_sps = db.query(SupplierProduct).filter_by(supplier_id=supp.id).all()
             for i in range(random.randint(2, 4)):
                 po_date = now - timedelta(days=random.randint(25, 180))
                 po = PurchaseOrder(
@@ -235,12 +239,14 @@ def seed_synthetic_data():
                 db.flush()
 
                 po_total = 0.0
+                target_sp = random.choice(supp_sps) if supp_sps else None
+                target_prod_id = target_sp.product_id if target_sp else product_entities[0].id
+                poi_price = round(target_sp.price * random.uniform(0.98, 1.02), 2) if target_sp else 20.00
                 poi_qty = random.choice([1000.0, 2000.0, 3000.0])
-                poi_price = 20.00
                 po_total = poi_qty * poi_price
                 poi = PurchaseOrderItem(
                     po_id=po.id,
-                    product_id=product_entities[0].id,
+                    product_id=target_prod_id,
                     quantity=poi_qty,
                     price=poi_price
                 )
