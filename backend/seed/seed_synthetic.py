@@ -264,11 +264,11 @@ def seed_synthetic_data():
         db.add(audit)
         db.commit()
 
-        print(f"✅ Successfully seeded 35 synthetic suppliers and {len(product_entities)} SKUs in 'Packaging Materials'.")
+        print(f"[OK] Successfully seeded 35 synthetic suppliers and {len(product_entities)} SKUs in 'Packaging Materials'.")
 
     except Exception as e:
         db.rollback()
-        print(f"❌ Error during synthetic seeding: {e}")
+        print(f"[ERROR] Error during synthetic seeding: {e}")
         raise e
     finally:
         db.close()

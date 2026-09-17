@@ -125,12 +125,12 @@ def load_real_suppliers(file_path: str = "seed/real_suppliers_template.json") ->
         db.add(audit)
         db.commit()
 
-        print(f"✅ Successfully loaded {len(suppliers_data)} pilot suppliers with data_provenance='real_pilot'.")
+        print(f"[OK] Successfully loaded {len(suppliers_data)} pilot suppliers with data_provenance='real_pilot'.")
         return len(suppliers_data)
 
     except Exception as e:
         db.rollback()
-        print(f"❌ Error loading real pilot suppliers: {e}")
+        print(f"[ERROR] Error loading real pilot suppliers: {e}")
         raise e
     finally:
         db.close()
