@@ -1,15 +1,17 @@
-"""Base pytest configuration and fixtures"""
+"""Base pytest configuration and fixtures for RECONCILE v3."""
+
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
+
 from app.main import app
-from app.core.seed import seed_database
+from seed.seed_synthetic import seed_synthetic_data
 
 
 @pytest_asyncio.fixture(scope="session", autouse=True)
-async def setup_test_database():
-    """Ensure database is seeded before running tests."""
-    await seed_database()
+def setup_test_database():
+    """Ensure database is seeded before running test suite."""
+    seed_synthetic_data()
 
 
 @pytest_asyncio.fixture
