@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.api.routes_suppliers import router as suppliers_router
 from app.api.routes_dashboard import router as dashboard_router
+from app.api.routes_events import router as events_router
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -28,6 +29,7 @@ app.add_middleware(
 # Register API Routers
 app.include_router(suppliers_router, prefix=settings.API_V1_STR, tags=["Suppliers & Products"])
 app.include_router(dashboard_router, prefix=settings.API_V1_STR, tags=["Executive Dashboard"])
+app.include_router(events_router, prefix=settings.API_V1_STR, tags=["Disruption Events & Signal Ingestion"])
 
 
 @app.get("/")
