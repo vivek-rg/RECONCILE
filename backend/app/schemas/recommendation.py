@@ -1,83 +1,68 @@
+"""Pydantic schemas for Recommendations and Actions."""
+
 from typing import List, Optional, Dict, Any
 from datetime import datetime
-from pydantic import BaseModel, Field
-from app.models.recommendation import (
-    RecommendationScenario,
-    RecommendationStatus,
-)
+from pydantic import BaseModel, ConfigDict
 
 
-class RecommendationAlternativeSchema(BaseModel):
+class ActionBase(BaseModel):
+    status: str = "pending"
+    approved_by: str = "SYSTEM_AUTO_POLICY"
+    result_json: Optional[Dict[str, Any]] = None
+
+
+class ActionResponse(ActionBase):
     id: str
-    name: str
-    description: str
-    estimated_cost: float
-    estimated_savings: float
-    risk_score: float
-    lead_time_days: int
-    tradeoff_summary: str
-    is_selected: bool
-
-
-class RecommendationListSummarySchema(BaseModel):
-    id: str
-    scenario: RecommendationScenario
-    status: RecommendationStatus
-    title: str
-    estimated_savings: float
-    estimated_cost_delta: float
-    risk_score_delta: float
-    confidence_score: float
-    policy_evaluation_status: str
-    recommended_strategy_summary: Optional[str] = ""
-    service_level_delta: Optional[float] = 0.0
-    reasoning_explanation: Optional[str] = ""
-    constraints_considered: Optional[List[str]] = []
-    alternatives: Optional[List[RecommendationAlternativeSchema]] = []
+    recommendation_id: str
+    timestamp: datetime
     created_at: datetime
+    model_config = ConfigDict(from_attributes=True)
 
 
-class RecommendationDetailSchema(BaseModel):
+class RFQMessageResponse(BaseModel):
     id: str
-    scenario: RecommendationScenario
-    status: RecommendationStatus
-    title: str
-    
-    # Trigger & Scope
-    trigger_event: Dict[str, Any]
-    affected_entities: Dict[str, Any]
-    
-    # Strategy Comparison
-    current_strategy_summary: str
-    recommended_strategy_summary: str
-    
-    # Financial & Operational Metrics
-    estimated_cost_delta: float
-    estimated_savings: float
-    risk_score_delta: float
-    service_level_delta: float
-    confidence_score: float
-    
-    # 8-Point Grounded Reasoning
-    reasoning_explanation: str
-    constraints_considered: List[str]
-    
-    # Governance & Status
-    policy_evaluation_status: str
-    optimization_run_id: Optional[str] = None
-    impact_analysis_id: Optional[str] = None
-    
-    # Alternatives
-    alternatives: List[RecommendationAlternativeSchema]
+    recommendation_id: str
+    supplier_id: str
+    channel: str
+    sent_at: datetime
+    message_text: str
+    reply_text: Optional[str] = None
+    reply_parsed_json: Optional[Dict[str, Any]] = None
+    reply_confidence: Optional[float] = None
+    data_provenance: str
     created_at: datetime
+    model_config = ConfigDict(from_attributes=True)
 
 
-class SelectAlternativeRequestSchema(BaseModel):
-    alternative_id: str
-    user_notes: Optional[str] = None
+class RecommendationBase(BaseModel):
+    disruption_event_id: str
+    action_json: Dict[str, Any]
+    score_breakdown_json: Dict[str, Any]
+    expected_cost: float
+    expected_savings: float
+    explanation_text: str
+    status: str = "pending_review"
 
 
-class GenerateRecommendationRequestSchema(BaseModel):
-    scenario_type: str = Field(..., description="'PRICE_SHOCK', 'DISRUPTION', 'DEMAND_SURGE', 'CONCENTRATION'")
-    trigger_parameters: Dict[str, Any]
-    title: Optional[str] = None
+class RecommendationCreate(RecommendationBase):
+    pass
+
+
+class RecommendationResponse(RecommendationBase):
+    id: str
+    generated_at: datetime
+    created_at: datetime
+    updated_at: datetime
+    actions: List[ActionResponse] = []
+    rfq_messages: List[RFQMessageResponse] = []
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ApprovalRequest(BaseModel):
+    approved_by: str
+    comment: Optional[str] = None
+
+
+class RejectionRequest(BaseModel):
+    rejected_by: str
+    reason: str
