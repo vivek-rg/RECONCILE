@@ -1,74 +1,33 @@
-from enum import Enum
-from typing import Optional, Dict, Any, List
-from sqlalchemy import String, Float, Integer, Boolean, Enum as SQLEnum, ForeignKey, Text, JSON
+"""Recommendation SQLAlchemy model."""
+
+from typing import List, Optional, Dict, Any
+from datetime import datetime, timezone
+from sqlalchemy import String, Float, ForeignKey, DateTime, JSON, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from app.models.base import Base, TimestampMixin
+
+from app.db.base import Base, UUIDMixin, TimestampMixin
 
 
-class RecommendationScenario(str, Enum):
-    PRICE_SHOCK = "PRICE_SHOCK"
-    SUPPLIER_DISRUPTION = "SUPPLIER_DISRUPTION"
-    DEMAND_SURGE = "DEMAND_SURGE"
-    SUPPLIER_CONCENTRATION = "SUPPLIER_CONCENTRATION"
-
-
-class RecommendationStatus(str, Enum):
-    PROPOSED = "PROPOSED"
-    UNDER_REVIEW = "UNDER_REVIEW"
-    APPROVED = "APPROVED"
-    REJECTED = "REJECTED"
-    EXECUTED = "EXECUTED"
-    EXPIRED = "EXPIRED"
-
-
-class Recommendation(Base, TimestampMixin):
+class Recommendation(Base, UUIDMixin, TimestampMixin):
+    """Constrained optimization allocation recommendation and grounded explanation."""
     __tablename__ = "recommendations"
 
-    scenario: Mapped[RecommendationScenario] = mapped_column(SQLEnum(RecommendationScenario), nullable=False)
-    status: Mapped[RecommendationStatus] = mapped_column(SQLEnum(RecommendationStatus), default=RecommendationStatus.PROPOSED, nullable=False)
-    title: Mapped[str] = mapped_column(String(255), nullable=False)
-    
-    # Event & Affected scope
-    trigger_event: Mapped[Dict[str, Any]] = mapped_column(JSON, default=dict)
-    affected_entities: Mapped[Dict[str, Any]] = mapped_column(JSON, default=dict)
-    
-    # Strategy summaries
-    current_strategy_summary: Mapped[str] = mapped_column(Text, nullable=False)
-    recommended_strategy_summary: Mapped[str] = mapped_column(Text, nullable=False)
-    
-    # Metrics
-    estimated_cost_delta: Mapped[float] = mapped_column(Float, default=0.0)
-    estimated_savings: Mapped[float] = mapped_column(Float, default=0.0)
-    risk_score_delta: Mapped[float] = mapped_column(Float, default=0.0)
-    service_level_delta: Mapped[float] = mapped_column(Float, default=0.0)
-    confidence_score: Mapped[float] = mapped_column(Float, default=0.90)
-    
-    # Reasoning & LLM output (strictly grounded on backend facts)
-    reasoning_explanation: Mapped[str] = mapped_column(Text, nullable=False)
-    constraints_considered: Mapped[List[str]] = mapped_column(JSON, default=list)
-    
-    # Linked Run / Impact
-    optimization_run_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("optimization_runs.id"), nullable=True)
-    impact_analysis_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("impact_analyses.id"), nullable=True)
-    
-    # Policy Evaluation Link
-    policy_evaluation_status: Mapped[str] = mapped_column(String(50), default="REQUIRES_APPROVAL")  # AUTO_ELIGIBLE, REQUIRES_APPROVAL, BLOCKED
-    
-    alternatives: Mapped[List["RecommendationAlternative"]] = relationship("RecommendationAlternative", back_populates="recommendation", cascade="all, delete-orphan")
+    disruption_event_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("disruption_events.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    action_json: Mapped[Dict[str, Any]] = mapped_column(JSON, nullable=False)
+    score_breakdown_json: Mapped[Dict[str, Any]] = mapped_column(JSON, nullable=False)
+    expected_cost: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    expected_savings: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    explanation_text: Mapped[str] = mapped_column(Text, nullable=False)
+    # Status: 'pending_review' | 'auto_approved' | 'approved' | 'rejected' | 'executed'
+    status: Mapped[str] = mapped_column(String(50), default="pending_review", nullable=False, index=True)
+    generated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
 
-
-class RecommendationAlternative(Base, TimestampMixin):
-    __tablename__ = "recommendation_alternatives"
-
-    recommendation_id: Mapped[str] = mapped_column(String(36), ForeignKey("recommendations.id", ondelete="CASCADE"), index=True, nullable=False)
-    name: Mapped[str] = mapped_column(String(100), nullable=False)
-    description: Mapped[str] = mapped_column(Text, nullable=False)
-    
-    estimated_cost: Mapped[float] = mapped_column(Float, nullable=False)
-    estimated_savings: Mapped[float] = mapped_column(Float, nullable=False)
-    risk_score: Mapped[float] = mapped_column(Float, nullable=False)
-    lead_time_days: Mapped[int] = mapped_column(Integer, default=14)
-    tradeoff_summary: Mapped[str] = mapped_column(Text, nullable=False)
-    is_selected: Mapped[bool] = mapped_column(Boolean, default=False)
-
-    recommendation: Mapped["Recommendation"] = relationship("Recommendation", back_populates="alternatives")
+    # Relationships
+    disruption_event: Mapped["DisruptionEvent"] = relationship("DisruptionEvent", back_populates="recommendations")
+    actions: Mapped[List["Action"]] = relationship("Action", back_populates="recommendation", cascade="all, delete-orphan")
+    rfq_messages: Mapped[List["RFQMessage"]] = relationship("RFQMessage", back_populates="recommendation", cascade="all, delete-orphan")
+    audit_logs: Mapped[List["AuditLog"]] = relationship("AuditLog", back_populates="recommendation")
