@@ -3,7 +3,7 @@
 from app.agents.supervisor_agent import SupervisorAgent, supervisor_agent
 from app.agents.monitoring_agent import MonitoringAgent, monitoring_agent
 from app.agents.sourcing_agent import SourcingAgent, sourcing_agent
-from app.agents.reasoning_agent import ReasoningAgentStub, reasoning_agent
+from app.agents.reasoning_agent import ReasoningAgent, reasoning_agent
 
 __all__ = [
     "SupervisorAgent",
@@ -12,6 +12,6 @@ __all__ = [
     "monitoring_agent",
     "SourcingAgent",
     "sourcing_agent",
-    "ReasoningAgentStub",
+    "ReasoningAgent",
     "reasoning_agent",
 ]

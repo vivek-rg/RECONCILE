@@ -6,13 +6,14 @@ Orchestration Flow:
 3. Logs audit state: MONITORING_COMPLETED.
 4. Invokes SourcingAgent: Common-cause risk exclusion, MCDA scoring, OR-Tools MILP solve.
 5. Logs audit state: SOURCING_OPTIMIZED.
-6. Invokes ReasoningAgent: Grounded explanation generation.
+6. Invokes ReasoningAgent: Grounded explanation generation & RFQ drafting.
 7. Persists final Recommendation row in PostgreSQL.
 8. Logs audit state: RECOMMENDATION_GENERATED.
 """
 
 from typing import Dict, Any, Optional
 from datetime import datetime, timezone
+import asyncio
 from sqlalchemy.orm import Session
 
 from app.db.session import SessionLocal
@@ -79,7 +80,7 @@ class SupervisorAgent:
             db.commit()
 
             # Step 3: Supervisor dispatches to Reasoning Agent
-            explanation = reasoning_agent.synthesize_explanation(
+            explanation = reasoning_agent.synthesize_explanation_fallback(
                 monitoring_data=monitoring_output,
                 sourcing_data=sourcing_output
             )
