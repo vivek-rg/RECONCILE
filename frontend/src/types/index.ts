@@ -28,7 +28,13 @@ export interface Supplier {
   country: string;
   region: string;
   currency: string;
-  payment_terms: string;
+  payment_terms?: string;
+  overall_risk_score?: number;
+  operational_reliability?: number;
+  quality_score?: number;
+  average_lead_time_days?: number;
+  available_monthly_capacity_units?: number;
+  products_supplied_count?: number;
   profile?: SupplierProfile;
 }
 

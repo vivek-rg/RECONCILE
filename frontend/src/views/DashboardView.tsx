@@ -40,8 +40,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const pendingApprovals = recommendations.filter((r) => r.status === 'PROPOSED' || r.status === 'UNDER_REVIEW');
   const totalPotentialSavings = recommendations.reduce((acc, r) => acc + (r.estimated_savings > 0 ? r.estimated_savings : 0), 0);
   const avgSupplierRisk = suppliers.length > 0
-    ? suppliers.reduce((acc, s) => acc + (s.profile?.overall_risk_score || 0), 0) / suppliers.length
-    : 28.5;
+    ? suppliers.reduce((acc, s) => acc + (s.overall_risk_score ?? s.profile?.overall_risk_score ?? 0), 0) / suppliers.length
+    : 18.5;
 
   return (
     <div className="space-y-6">
