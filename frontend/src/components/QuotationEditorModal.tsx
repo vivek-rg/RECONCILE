@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
-  DollarSign,
+  IndianRupee,
   History,
   Plus,
   Trash2,
@@ -191,7 +191,7 @@ export const QuotationEditorModal: React.FC<QuotationEditorModalProps> = ({
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-900/90">
           <div className="flex items-center gap-3">
             <div className="p-2.5 rounded-xl bg-cyan-600/20 text-cyan-400 border border-cyan-500/30">
-              <DollarSign className="w-5 h-5" />
+              <IndianRupee className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -257,7 +257,7 @@ export const QuotationEditorModal: React.FC<QuotationEditorModalProps> = ({
                 {/* Core Commercial Inputs */}
                 <div className="p-4 rounded-xl bg-slate-800/40 border border-slate-700/60 space-y-4">
                   <div className="text-xs font-semibold text-cyan-400 uppercase tracking-wider flex items-center gap-1.5">
-                    <DollarSign className="w-3.5 h-3.5" /> Core Unit Pricing & Volume
+                    <IndianRupee className="w-3.5 h-3.5" /> Core Unit Pricing & Volume
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">

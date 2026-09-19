@@ -1,5 +1,5 @@
-import React from 'react';
-import { RefreshCw, Sun, Moon, Sparkles } from 'lucide-react';
+import React, { useState, useRef, useEffect } from 'react';
+import { RefreshCw, Sun, Moon, Sparkles, ChevronDown, Check } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 
@@ -20,29 +20,42 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const { theme, toggleTheme } = useTheme();
   const { user, switchAccount, isBuyer, loading } = useAuth();
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
 
-  const demoButtons = [
-    { email: 'buyer@gmail.com', label: 'Buyer (Mobile OEM)', type: 'buyer' },
-    { email: 'seller1@gmail.com', label: 'Seller 1 (RAM)', type: 'seller' },
-    { email: 'seller2@gmail.com', label: 'Seller 2 (Display)', type: 'seller' },
-    { email: 'seller3@gmail.com', label: 'Seller 3 (Camera)', type: 'seller' },
+  const demoAccounts = [
+    { email: 'buyer@gmail.com', label: 'Apex Mobile Technologies', role: 'Buyer (OEM)', type: 'buyer' },
+    { email: 'seller1@gmail.com', label: 'Micronix Semiconductor', role: 'Seller (RAM / Memory)', type: 'seller' },
+    { email: 'seller2@gmail.com', label: 'Lumina Optronics', role: 'Seller (Display Modules)', type: 'seller' },
+    { email: 'seller3@gmail.com', label: 'OptiCore Sensor Labs', role: 'Seller (Camera Sensors)', type: 'seller' },
   ];
+
+  // Close dropdown on outside click
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   return (
     <header className="h-16 bg-white/95 dark:bg-slate-900/95 border-b border-slate-200 dark:border-slate-800/80 px-6 flex items-center justify-between backdrop-blur-md sticky top-0 z-30 transition-colors duration-200">
-      {/* Left: Simulation & Status Badges */}
-      <div className="flex items-center gap-2">
-        {/* Transparent Demo/Simulation Badge (Requirement 36 & 8) */}
-        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-[11px] font-bold text-amber-600 dark:text-amber-400">
-          <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-          <span>DEMO DATA / SIMULATION</span>
+      {/* Left: Environment Indicator & Global Quick-Actions */}
+      <div className="flex items-center gap-2.5">
+        {/* Truthful Evaluation Environment Indicator */}
+        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-[11px] font-semibold text-blue-600 dark:text-blue-400">
+          <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse" />
+          <span className="font-mono uppercase text-[10px] tracking-wider">Evaluation Environment</span>
         </div>
 
         {/* Global Search / Command Palette Trigger */}
         {onOpenCommandPalette && (
           <button
             onClick={onOpenCommandPalette}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700/80 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 text-xs transition shadow-sm"
+            className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700/80 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 text-xs transition shadow-sm cursor-pointer"
           >
             <span>🔍</span>
             <span className="hidden xl:inline">Search everything...</span>
@@ -56,7 +69,7 @@ export const Header: React.FC<HeaderProps> = ({
         {onOpenCopilot && (
           <button
             onClick={onOpenCopilot}
-            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 text-indigo-600 dark:text-indigo-400 text-xs font-semibold transition shadow-sm"
+            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 text-indigo-600 dark:text-indigo-400 text-xs font-semibold transition shadow-sm cursor-pointer"
           >
             <Sparkles className="w-3.5 h-3.5" />
             <span>AI Copilot</span>
@@ -67,7 +80,7 @@ export const Header: React.FC<HeaderProps> = ({
         {onOpenBulkOps && (
           <button
             onClick={onOpenBulkOps}
-            className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-medium transition shadow-sm"
+            className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-medium transition shadow-sm cursor-pointer"
           >
             <span>⚡</span>
             <span>Bulk CSV & Reports</span>
@@ -75,29 +88,7 @@ export const Header: React.FC<HeaderProps> = ({
         )}
       </div>
 
-      {/* Center: 1-Click Quick Demo Account Switcher (Requirement 8) */}
-      <div className="hidden md:flex items-center gap-1 bg-slate-100 dark:bg-slate-800/90 p-1 rounded-xl border border-slate-200 dark:border-slate-700/60">
-        <span className="text-[10px] font-mono uppercase text-slate-400 px-2 font-bold">Switch Demo:</span>
-        {demoButtons.map((btn) => {
-          const isActive = user?.email === btn.email;
-          return (
-            <button
-              key={btn.email}
-              onClick={() => switchAccount(btn.email)}
-              disabled={loading}
-              className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                isActive
-                  ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm font-bold border border-slate-200 dark:border-slate-600'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              {btn.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Right: User / Org Profile & Controls */}
+      {/* Right: Controls & User Profile with Role Switcher Dropdown */}
       <div className="flex items-center gap-3">
         {/* Light / Dark Mode Switcher */}
         <button
@@ -122,25 +113,88 @@ export const Header: React.FC<HeaderProps> = ({
           <RefreshCw className={`w-4 h-4 text-cyan-600 dark:text-cyan-400 ${isRefreshing ? 'animate-spin' : ''}`} />
         </button>
 
-        {/* Authenticated Tenant Profile Pill */}
-        <div className="flex items-center gap-2.5 pl-3 border-l border-slate-200 dark:border-slate-800">
-          <div
-            className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold text-white shadow-sm ${
-              isBuyer
-                ? 'bg-gradient-to-tr from-cyan-600 to-indigo-600'
-                : 'bg-gradient-to-tr from-purple-600 to-pink-600'
-            }`}
+        {/* Authenticated Tenant Profile with Switcher Dropdown */}
+        <div className="relative" ref={menuRef}>
+          <button
+            onClick={() => setAccountMenuOpen(!accountMenuOpen)}
+            className="flex items-center gap-2.5 pl-3 pr-2 py-1 rounded-xl border border-slate-200 dark:border-slate-700/80 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
           >
-            {isBuyer ? 'BY' : 'SL'}
-          </div>
-          <div className="text-left text-xs hidden sm:block">
-            <div className="text-slate-900 dark:text-slate-200 font-bold leading-none truncate max-w-[150px]">
-              {user?.organization_name || 'Apex Mobile'}
+            <div
+              className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold text-white shadow-sm shrink-0 ${
+                isBuyer
+                  ? 'bg-gradient-to-tr from-cyan-600 to-indigo-600'
+                  : 'bg-gradient-to-tr from-purple-600 to-pink-600'
+              }`}
+            >
+              {isBuyer ? 'BY' : 'SL'}
             </div>
-            <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 capitalize">
-              {user?.role?.replace('_', ' ') || 'Procurement Director'}
+            <div className="text-left text-xs hidden sm:block">
+              <div className="text-slate-900 dark:text-slate-200 font-bold leading-none truncate max-w-[140px]">
+                {user?.organization_name || (isBuyer ? 'Apex Mobile' : 'Supplier')}
+              </div>
+              <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 capitalize">
+                {user?.role?.replace('_', ' ') || 'Procurement Director'}
+              </div>
             </div>
-          </div>
+            <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${accountMenuOpen ? 'rotate-180' : ''}`} />
+          </button>
+
+          {/* Account & Role Switcher Popup */}
+          {accountMenuOpen && (
+            <div className="absolute right-0 mt-2 w-72 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-2.5 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+              <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-800/80 mb-2">
+                <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">
+                  Current Workspace
+                </div>
+                <div className="font-bold text-sm text-slate-900 dark:text-white truncate mt-0.5">
+                  {user?.organization_name}
+                </div>
+                <div className="text-xs text-slate-500 capitalize">{user?.email}</div>
+              </div>
+
+              <div className="px-3 py-1 text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400 mb-1">
+                Switch Tenant / Role
+              </div>
+
+              <div className="space-y-1">
+                {demoAccounts.map((account) => {
+                  const isActive = user?.email === account.email;
+                  return (
+                    <button
+                      key={account.email}
+                      onClick={() => {
+                        switchAccount(account.email);
+                        setAccountMenuOpen(false);
+                      }}
+                      disabled={loading || isActive}
+                      className={`w-full flex items-center justify-between p-2 rounded-xl text-xs transition cursor-pointer text-left ${
+                        isActive
+                          ? 'bg-cyan-500/10 border border-cyan-500/30 text-cyan-700 dark:text-cyan-300 font-semibold'
+                          : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 truncate">
+                        <div
+                          className={`w-6 h-6 rounded-md flex items-center justify-center text-[10px] font-bold text-white shrink-0 ${
+                            account.type === 'buyer'
+                              ? 'bg-gradient-to-tr from-cyan-600 to-indigo-600'
+                              : 'bg-gradient-to-tr from-purple-600 to-pink-600'
+                          }`}
+                        >
+                          {account.type === 'buyer' ? 'BY' : 'SL'}
+                        </div>
+                        <div className="truncate">
+                          <div className="font-medium truncate">{account.label}</div>
+                          <div className="text-[10px] text-slate-400">{account.role}</div>
+                        </div>
+                      </div>
+                      {isActive && <Check className="w-4 h-4 text-cyan-600 dark:text-cyan-400 shrink-0" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </header>

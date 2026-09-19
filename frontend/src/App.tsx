@@ -38,7 +38,7 @@ import {
 
 const AppContent: React.FC = () => {
   const { user, isSeller } = useAuth();
-  const [activeTab, setActiveTab] = useState<TabType>('components');
+  const [activeTab, setActiveTab] = useState<TabType>('dashboard');
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   // Workflow Routing State
@@ -64,7 +64,7 @@ const AppContent: React.FC = () => {
     if (isSeller) {
       setActiveTab('seller-workspace');
     } else {
-      setActiveTab('components');
+      setActiveTab('dashboard');
     }
   }, [user?.organization_type]);
 
