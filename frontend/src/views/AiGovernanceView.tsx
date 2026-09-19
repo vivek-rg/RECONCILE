@@ -25,16 +25,20 @@ export const AiGovernanceView: React.FC = () => {
     loadRegistry();
   }, []);
 
+  const [error, setError] = useState<string | null>(null);
+
   const loadRegistry = async () => {
     setLoading(true);
+    setError(null);
     try {
       const data = await api.getAgentGovernanceRegistry();
       setFleet(data.fleet);
       if (data.fleet.length > 0) {
         setSelectedAgentId(data.fleet[0].agent_id);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load agent governance registry:', err);
+      setError(err?.message || 'Failed to load agent fleet registry from API.');
     } finally {
       setLoading(false);
     }
@@ -81,6 +85,21 @@ export const AiGovernanceView: React.FC = () => {
           Refresh Fleet
         </button>
       </div>
+
+      {error && (
+        <div className="p-4 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs text-rose-300 flex items-center justify-between">
+          <div>
+            <div className="font-semibold text-rose-200">Error loading fleet</div>
+            <p>{error}</p>
+          </div>
+          <button
+            onClick={loadRegistry}
+            className="px-3 py-1 bg-rose-600 hover:bg-rose-500 text-white rounded font-medium transition"
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* Agent Selector Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

@@ -18,6 +18,7 @@ export const DataQualityView: React.FC = () => {
   const [auditData, setAuditData] = useState<DataQualityAuditResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [auditing, setAuditing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [filterSeverity, setFilterSeverity] = useState<'all' | 'critical' | 'warning'>('all');
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -27,11 +28,13 @@ export const DataQualityView: React.FC = () => {
 
   const loadDataQualitySummary = async () => {
     setLoading(true);
+    setError(null);
     try {
       const data = await api.getDataQualitySummary();
       setAuditData(data);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load data quality summary:', err);
+      setError(err?.message || 'Failed to load enterprise data quality metrics.');
     } finally {
       setLoading(false);
     }
@@ -39,11 +42,13 @@ export const DataQualityView: React.FC = () => {
 
   const handleRunAudit = async () => {
     setAuditing(true);
+    setError(null);
     try {
       const result = await api.runDataQualityAudit();
       setAuditData(result);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to trigger deep audit:', err);
+      setError(err?.message || 'Failed to execute deep data quality audit.');
     } finally {
       setAuditing(false);
     }
@@ -129,6 +134,21 @@ export const DataQualityView: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {error && (
+        <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <AlertOctagon className="w-5 h-5 text-rose-400 shrink-0" />
+            <span className="text-sm font-medium">{error}</span>
+          </div>
+          <button
+            onClick={loadDataQualitySummary}
+            className="px-3 py-1 bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 rounded text-xs font-semibold"
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

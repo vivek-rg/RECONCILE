@@ -20,6 +20,7 @@ export const RiskGraphView: React.FC = () => {
   const [simulationResult, setSimulationResult] = useState<DisruptionSimulationResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [simulating, setSimulating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     loadTopology();
@@ -27,6 +28,7 @@ export const RiskGraphView: React.FC = () => {
 
   const loadTopology = async () => {
     setLoading(true);
+    setError(null);
     try {
       const data = await api.getRiskGraphTopology();
       setTopology(data);
@@ -34,8 +36,9 @@ export const RiskGraphView: React.FC = () => {
       if (firstSupplier) {
         setSelectedSupplierId(firstSupplier.entity_id);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load risk graph topology:', err);
+      setError(err?.message || 'Failed to load risk graph topology from backend API.');
     } finally {
       setLoading(false);
     }
@@ -87,6 +90,21 @@ export const RiskGraphView: React.FC = () => {
           Refresh Topology
         </button>
       </div>
+
+      {error && (
+        <div className="p-4 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs text-rose-300 flex items-center justify-between">
+          <div>
+            <div className="font-semibold text-rose-200">Error loading topology</div>
+            <p>{error}</p>
+          </div>
+          <button
+            onClick={loadTopology}
+            className="px-3 py-1 bg-rose-600 hover:bg-rose-500 text-white rounded font-medium transition"
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* Network Summary Counters */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">

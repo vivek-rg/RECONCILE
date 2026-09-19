@@ -22,6 +22,7 @@ export const FinancialReconciliationView: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [executing, setExecuting] = useState(false);
   const [showNewModal, setShowNewModal] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   // New reconciliation form state
   const [invoiceNumber, setInvoiceNumber] = useState('INV-2026-9904');
@@ -37,14 +38,16 @@ export const FinancialReconciliationView: React.FC = () => {
 
   const loadRecords = async () => {
     setLoading(true);
+    setError(null);
     try {
       const data = await api.getReconciliationList(50);
       setRecords(data || []);
       if (data && data.length > 0 && !selectedRecord) {
         setSelectedRecord(data[0]);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load financial reconciliation records:', err);
+      setError(err?.message || 'Failed to load financial reconciliation records.');
     } finally {
       setLoading(false);
     }
@@ -159,6 +162,21 @@ export const FinancialReconciliationView: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {error && (
+        <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0" />
+            <span className="text-sm font-medium">{error}</span>
+          </div>
+          <button
+            onClick={loadRecords}
+            className="px-3 py-1 bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 rounded text-xs font-semibold"
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* Overview Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

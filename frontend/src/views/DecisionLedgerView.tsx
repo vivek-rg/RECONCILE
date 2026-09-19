@@ -20,6 +20,7 @@ export const DecisionLedgerView: React.FC = () => {
   const [tradeOffs, setTradeOffs] = useState<TradeOffAnalysisResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     loadDecisions();
@@ -27,6 +28,7 @@ export const DecisionLedgerView: React.FC = () => {
 
   const loadDecisions = async () => {
     setLoading(true);
+    setError(null);
     try {
       const data = await api.getDecisionLedgerList(50);
       setDecisions(data);
@@ -34,8 +36,9 @@ export const DecisionLedgerView: React.FC = () => {
         setSelectedDecisionId(data[0].decision_id);
         loadDecisionDetails(data[0].decision_id);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load decision ledger:', err);
+      setError(err?.message || 'Failed to load decision ledger records from backend API.');
     } finally {
       setLoading(false);
     }
@@ -101,7 +104,18 @@ export const DecisionLedgerView: React.FC = () => {
             <span className="text-xs text-neutral-500">Append-Only</span>
           </div>
 
-          {loading ? (
+          {error ? (
+            <div className="p-4 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs text-rose-300 space-y-2">
+              <div className="font-semibold text-rose-200">Error loading decision ledger</div>
+              <p>{error}</p>
+              <button
+                onClick={loadDecisions}
+                className="px-3 py-1 bg-rose-600 hover:bg-rose-500 text-white rounded font-medium transition"
+              >
+                Retry
+              </button>
+            </div>
+          ) : loading ? (
             <div className="p-8 text-center text-neutral-500 bg-neutral-900/50 border border-neutral-800 rounded-xl">
               Loading decision ledger...
             </div>

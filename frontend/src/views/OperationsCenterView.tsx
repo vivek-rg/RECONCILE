@@ -25,13 +25,18 @@ export const OperationsCenterView: React.FC = () => {
     handleSearchTrace('RFQ-2026-00491');
   }, []);
 
+  const [metricsError, setMetricsError] = useState<string | null>(null);
+  const [traceError, setTraceError] = useState<string | null>(null);
+
   const loadMetrics = async () => {
     setLoadingMetrics(true);
+    setMetricsError(null);
     try {
       const data = await api.getObservabilityMetrics();
       setMetrics(data);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load observability metrics:', err);
+      setMetricsError(err?.message || 'Failed to load telemetry metrics from API.');
     } finally {
       setLoadingMetrics(false);
     }
@@ -41,11 +46,13 @@ export const OperationsCenterView: React.FC = () => {
     const id = idToSearch || traceIdInput.trim();
     if (!id) return;
     setTracing(true);
+    setTraceError(null);
     try {
       const res = await api.getLifecycleTrace(id);
       setTraceResult(res);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to trace lifecycle:', err);
+      setTraceError(err?.message || `Failed to trace lifecycle ID '${id}'.`);
     } finally {
       setTracing(false);
     }
@@ -77,6 +84,21 @@ export const OperationsCenterView: React.FC = () => {
           Refresh Telemetry
         </button>
       </div>
+
+      {metricsError && (
+        <div className="p-4 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs text-rose-300 flex items-center justify-between">
+          <div>
+            <div className="font-semibold text-rose-200">Telemetry Fetch Error</div>
+            <p>{metricsError}</p>
+          </div>
+          <button
+            onClick={loadMetrics}
+            className="px-3 py-1 bg-rose-600 hover:bg-rose-500 text-white rounded font-medium transition"
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* Real Measured Metrics Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -246,6 +268,13 @@ export const OperationsCenterView: React.FC = () => {
             </button>
           </div>
         </div>
+
+        {traceError && (
+          <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs text-rose-300">
+            <span className="font-semibold text-rose-200">Trace Lookup Failed: </span>
+            {traceError}
+          </div>
+        )}
 
         {/* Trace Stepper */}
         {traceResult ? (
