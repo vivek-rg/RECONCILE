@@ -48,6 +48,13 @@ def broadcast_rfq(
     db: Session = Depends(get_sync_db),
 ):
     """Buyer Agent broadcasts structured RFQ to authorized Seller Agents and returns normalized quotes."""
+    user_org = db.query(Organization).filter(Organization.id == current_user.organization_id).first()
+    if not user_org or user_org.type != "buyer":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: Only buyer organizations can broadcast RFQs",
+        )
+
     correlation_id = f"corr_rfq_{int(time.time())}_{uuid.uuid4().hex[:6]}"
     res = tool_broadcast_rfq(
         db=db,
@@ -105,13 +112,31 @@ def get_rfq_quotes(
     current_user: EnterpriseUser = Depends(get_current_user),
     db: Session = Depends(get_sync_db),
 ):
-    """Retrieve normalized quotations and comparison matrix for an RFQ."""
+    """Retrieve normalized quotations and comparison matrix for an RFQ with tenant isolation."""
     rfq = db.query(RFQ).filter(RFQ.id == rfq_id).first()
     if not rfq:
         raise HTTPException(status_code=404, detail="RFQ not found")
 
+    user_org = db.query(Organization).filter(Organization.id == current_user.organization_id).first()
+    if not user_org:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied: User organization missing")
+
+    if user_org.type == "buyer":
+        # Buyer A cannot access Buyer B's RFQ quotes
+        if str(rfq.buyer_org_id) != str(user_org.id):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied: RFQ belongs to another buyer organization",
+            )
+        quotes = db.query(Quotation).filter(Quotation.rfq_id == rfq_id).all()
+    else:
+        # Seller: strictly restricted to own quotes. Competitor quotes are confidential!
+        quotes = db.query(Quotation).filter(
+            Quotation.rfq_id == rfq_id,
+            Quotation.seller_org_id == user_org.id,
+        ).all()
+
     comp = db.query(Component).filter(Component.id == rfq.component_id).first()
-    quotes = db.query(Quotation).filter(Quotation.rfq_id == rfq_id).all()
 
     matrix = []
     for q in quotes:
@@ -155,7 +180,18 @@ def optimize_rfq(
     current_user: EnterpriseUser = Depends(get_current_user),
     db: Session = Depends(get_sync_db),
 ):
-    """Execute Google OR-Tools MILP solver across candidate quotations."""
+    """Execute Google OR-Tools MILP solver across candidate quotations with buyer authorization."""
+    rfq = db.query(RFQ).filter(RFQ.id == rfq_id).first()
+    if not rfq:
+        raise HTTPException(status_code=404, detail="RFQ not found")
+
+    user_org = db.query(Organization).filter(Organization.id == current_user.organization_id).first()
+    if not user_org or user_org.type != "buyer" or str(rfq.buyer_org_id) != str(user_org.id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: Only the issuing buyer organization can run optimization for this RFQ",
+        )
+
     correlation_id = f"corr_opt_{int(time.time())}_{uuid.uuid4().hex[:6]}"
     return tool_run_sourcing_optimization(db=db, rfq_id=rfq_id, correlation_id=correlation_id)
 
@@ -168,13 +204,31 @@ def award_quote(
     db: Session = Depends(get_sync_db),
 ):
     """Award quote and generate draft Purchase Order with workflow validation, decision ledger, and audit trail."""
-    quote = db.query(Quotation).filter(Quotation.id == req.quote_id).first()
-    if not quote:
-        raise HTTPException(status_code=404, detail="Quotation not found")
+    user_org = db.query(Organization).filter(Organization.id == current_user.organization_id).first()
+    if not user_org or user_org.type != "buyer":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: Only buyer organizations can award quotations",
+        )
 
     rfq = db.query(RFQ).filter(RFQ.id == rfq_id).first()
     if not rfq:
         raise HTTPException(status_code=404, detail="RFQ not found")
+
+    if str(rfq.buyer_org_id) != str(user_org.id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: Only the issuing buyer organization can award this RFQ",
+        )
+
+    try:
+        uuid.UUID(str(req.quote_id))
+    except (ValueError, AttributeError):
+        raise HTTPException(status_code=404, detail="Quotation not found")
+
+    quote = db.query(Quotation).filter(Quotation.id == req.quote_id).first()
+    if not quote:
+        raise HTTPException(status_code=404, detail="Quotation not found")
 
     # 1. State machine validation & execution via WorkflowEngine
     wf = WorkflowEngine(db=db)

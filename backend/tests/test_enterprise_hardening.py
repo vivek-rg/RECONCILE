@@ -358,3 +358,82 @@ def test_procurement_risk_graph_blast_radius(db: Session):
     assert isinstance(disruption["financial_exposure"]["delayed_po_value"], (int, float))
     assert "alternative_suppliers" in disruption
     assert "recommended_mitigation" in disruption
+
+
+@pytest.mark.asyncio
+async def test_multi_tenant_buyer_seller_cross_access_isolation(db: Session):
+    """Verify strict tenant isolation across Buyers and Sellers across all API tiers."""
+    from httpx import AsyncClient, ASGITransport
+    from app.main import app
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        # 1. Login as Buyer
+        buyer_login = await ac.post("/api/v1/auth/login", json={"email": "buyer@gmail.com", "password": "123"})
+        assert buyer_login.status_code == 200
+        buyer_token = buyer_login.json()["access_token"]
+
+        # 2. Login as Seller 1 (RAM supplier)
+        seller1_login = await ac.post("/api/v1/auth/login", json={"email": "seller1@gmail.com", "password": "123"})
+        assert seller1_login.status_code == 200
+        seller1_token = seller1_login.json()["access_token"]
+
+        # 3. Login as Seller 2 (Display supplier)
+        seller2_login = await ac.post("/api/v1/auth/login", json={"email": "seller2@gmail.com", "password": "123"})
+        assert seller2_login.status_code == 200
+        seller2_token = seller2_login.json()["access_token"]
+
+        # TEST A: Buyer CANNOT access private Seller catalog or private Seller orders
+        buyer_catalog_res = await ac.get("/api/v1/seller/catalog", headers={"Authorization": f"Bearer {buyer_token}"})
+        assert buyer_catalog_res.status_code == 403
+
+        buyer_orders_res = await ac.get("/api/v1/seller/orders", headers={"Authorization": f"Bearer {buyer_token}"})
+        assert buyer_orders_res.status_code == 403
+
+        # TEST B: Seller 1 can access their own catalog
+        seller1_cat_res = await ac.get("/api/v1/seller/catalog", headers={"Authorization": f"Bearer {seller1_token}"})
+        assert seller1_cat_res.status_code == 200
+        seller1_items = seller1_cat_res.json()
+        assert len(seller1_items) > 0
+        seller1_item_id = seller1_items[0]["id"]
+
+        # TEST C: Seller 2 CANNOT modify Seller 1's catalog item
+        tamper_res = await ac.put(
+            f"/api/v1/seller/catalog/{seller1_item_id}",
+            json={"unit_price": 50.0, "floor_margin_percent": 0.01},
+            headers={"Authorization": f"Bearer {seller2_token}"},
+        )
+        assert tamper_res.status_code == 403
+
+        # TEST D: Seller CANNOT optimize or award an RFQ
+        # First get an existing RFQ
+        buyer_rfqs = await ac.get("/api/v1/rfqs", headers={"Authorization": f"Bearer {buyer_token}"})
+        assert buyer_rfqs.status_code == 200
+        rfq_list = buyer_rfqs.json()
+        assert len(rfq_list) > 0
+        target_rfq_id = rfq_list[0]["id"]
+
+        seller_opt_res = await ac.post(
+            f"/api/v1/rfqs/{target_rfq_id}/optimize",
+            headers={"Authorization": f"Bearer {seller1_token}"},
+        )
+        assert seller_opt_res.status_code == 403
+
+        seller_award_res = await ac.post(
+            f"/api/v1/rfqs/{target_rfq_id}/award",
+            json={"quote_id": "dummy-quote-id"},
+            headers={"Authorization": f"Bearer {seller1_token}"},
+        )
+        assert seller_award_res.status_code == 403
+
+        # TEST E: Seller CANNOT see competitor quotes on an RFQ
+        seller1_quotes_res = await ac.get(
+            f"/api/v1/rfqs/{target_rfq_id}/quotes",
+            headers={"Authorization": f"Bearer {seller1_token}"},
+        )
+        assert seller1_quotes_res.status_code == 200
+        seller1_viewable_quotes = seller1_quotes_res.json()["quotes"]
+        # For Seller 1, every visible quote must be from Seller 1 only; no competitor quotes
+        seller1_org_id = seller1_login.json()["user"]["organization_id"]
+        for q in seller1_viewable_quotes:
+            assert str(q["seller_org_id"]) == str(seller1_org_id)

@@ -23,6 +23,7 @@ from app.models.enterprise import (
     AuditEvent,
 )
 from app.services.workflow_engine import WorkflowEngine, InvalidWorkflowTransitionError
+from app.api.routes_auth import get_current_user_context
 
 
 router = APIRouter(prefix="", tags=["Contracts, Orders & Logistics"])
@@ -43,20 +44,19 @@ class CreateContractRequest(BaseModel):
     end_date: datetime
     discount_percent: float = 0.0
     payment_terms: str = "Net 30"
-    delivery_terms: str = "FOB Origin"
+    delivery_terms: str = "FOB Destination"
     notes: Optional[str] = None
 
 
 class POLifecycleUpdateRequest(BaseModel):
-    user_id: Optional[str] = None
-    user_name: Optional[str] = "Supply Chain Manager"
-    new_status: str = Field(..., pattern="^(pending_approval|approved|issued|acknowledged|in_transit|delivered|cancelled)$")
-    reason: Optional[str] = "Standard procurement lifecycle advancement"
+    new_status: str = Field(..., pattern="^(draft|pending_approval|approved|issued|sent|acknowledged|in_transit|delivered|closed|cancelled|rejected)$")
+    reason: Optional[str] = None
+    user_id: Optional[str] = "USR-PROC-LEAD"
+    user_name: Optional[str] = "Procurement Lead"
 
 
 class CreateShipmentRequest(BaseModel):
-    purchase_order_id: str
-    carrier_name: str = "BlueDart Express"
+    carrier_name: str
     shipping_method: str = "Air Cargo"
     origin_location: str
     destination_location: str
@@ -81,16 +81,20 @@ class DocumentUploadRequest(BaseModel):
 
 @router.get("/contracts")
 async def list_enterprise_contracts(
-    org_id: str = Query(..., description="Organization UUID (Buyer or Seller)"),
+    org_id: Optional[str] = Query(None, description="Organization UUID (Buyer or Seller)"),
+    user_context: Dict[str, Any] = Depends(get_current_user_context),
     db: AsyncSession = Depends(get_db),
 ):
-    """Lists enterprise contracts with volume fulfillment and expiration alerts."""
+    """Lists enterprise contracts scoped to authenticated organization with volume fulfillment and expiration alerts."""
+    caller_org_id = str(user_context["organization_id"])
+    target_org_id = caller_org_id  # Enforce server-side isolation
+
     res = await db.execute(
         select(EnterpriseContract, SupplierProfile, Component)
         .join(SupplierProfile, EnterpriseContract.supplier_profile_id == SupplierProfile.id)
         .join(Component, EnterpriseContract.component_id == Component.id)
         .where(
-            (EnterpriseContract.buyer_org_id == org_id) | (EnterpriseContract.seller_org_id == org_id)
+            (EnterpriseContract.buyer_org_id == target_org_id) | (EnterpriseContract.seller_org_id == target_org_id)
         )
         .order_by(desc(EnterpriseContract.created_at))
     )
@@ -190,18 +194,18 @@ async def create_enterprise_contract(
 @router.get("/purchase-orders")
 async def list_purchase_orders(
     org_id: Optional[str] = Query(None, description="Organization UUID"),
+    user_context: Dict[str, Any] = Depends(get_current_user_context),
     db: AsyncSession = Depends(get_db),
 ):
-    """Lists purchase orders with component details and current lifecycle status."""
+    """Lists purchase orders scoped to authenticated organization with component details and current lifecycle status."""
+    caller_org_id = str(user_context["organization_id"])
     query = select(EnterprisePurchaseOrder, Component).outerjoin(
         Component, EnterprisePurchaseOrder.component_id == Component.id
-    )
-    if org_id:
-        query = query.where(
-            (EnterprisePurchaseOrder.buyer_org_id == org_id) |
-            (EnterprisePurchaseOrder.seller_org_id == org_id)
-        )
-    query = query.order_by(desc(EnterprisePurchaseOrder.created_at))
+    ).where(
+        (EnterprisePurchaseOrder.buyer_org_id == caller_org_id) |
+        (EnterprisePurchaseOrder.seller_org_id == caller_org_id)
+    ).order_by(desc(EnterprisePurchaseOrder.created_at))
+
     res = await db.execute(query)
     rows = res.all()
 
@@ -231,12 +235,20 @@ async def list_purchase_orders(
 async def update_po_lifecycle(
     po_id: str,
     payload: POLifecycleUpdateRequest,
+    user_context: Dict[str, Any] = Depends(get_current_user_context),
     db: AsyncSession = Depends(get_db),
 ):
-    """Advances purchase order status strictly via the state-machine workflow engine."""
+    """Advances purchase order status strictly via the state-machine workflow engine with tenant validation."""
     po = await db.get(EnterprisePurchaseOrder, po_id)
     if not po:
         raise HTTPException(status_code=404, detail="Purchase order not found")
+
+    caller_org_id = str(user_context["organization_id"])
+    if str(po.buyer_org_id) != caller_org_id and str(po.seller_org_id) != caller_org_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: You do not have permission to advance this purchase order",
+        )
 
     old_status = (po.status or "pending_approval").lower().strip()
     target_status = payload.new_status.lower().strip()
@@ -271,9 +283,21 @@ async def update_po_lifecycle(
 @router.get("/purchase-orders/{po_id}/shipments")
 async def get_po_shipments(
     po_id: str,
+    user_context: Dict[str, Any] = Depends(get_current_user_context),
     db: AsyncSession = Depends(get_db),
 ):
-    """Lists carrier tracking and shipment events for a purchase order."""
+    """Lists carrier tracking and shipment events for a purchase order with tenant check."""
+    po = await db.get(EnterprisePurchaseOrder, po_id)
+    if not po:
+        raise HTTPException(status_code=404, detail="Purchase order not found")
+
+    caller_org_id = str(user_context["organization_id"])
+    if str(po.buyer_org_id) != caller_org_id and str(po.seller_org_id) != caller_org_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: You do not have permission to view shipments for this purchase order",
+        )
+
     res = await db.execute(
         select(Shipment)
         .where(Shipment.purchase_order_id == po_id)
@@ -287,12 +311,20 @@ async def get_po_shipments(
 async def create_po_shipment(
     po_id: str,
     payload: CreateShipmentRequest,
+    user_context: Dict[str, Any] = Depends(get_current_user_context),
     db: AsyncSession = Depends(get_db),
 ):
-    """Dispatches a shipment and attaches tracking number to the PO."""
+    """Dispatches a shipment and attaches tracking number to the PO with tenant check."""
     po = await db.get(EnterprisePurchaseOrder, po_id)
     if not po:
         raise HTTPException(status_code=404, detail="Purchase order not found")
+
+    caller_org_id = str(user_context["organization_id"])
+    if str(po.buyer_org_id) != caller_org_id and str(po.seller_org_id) != caller_org_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: You do not have permission to dispatch shipments for this purchase order",
+        )
 
     tracking_num = f"BD-{uuid.uuid4().hex[:8].upper()}"
     shipment = Shipment(
@@ -329,12 +361,14 @@ async def create_po_shipment(
 
 @router.get("/documents")
 async def list_enterprise_documents(
-    org_id: str = Query(..., description="Organization UUID"),
+    org_id: Optional[str] = Query(None, description="Organization UUID"),
     doc_type: Optional[str] = None,
+    user_context: Dict[str, Any] = Depends(get_current_user_context),
     db: AsyncSession = Depends(get_db),
 ):
     """Lists organization-isolated documents from the enterprise vault."""
-    query = select(EnterpriseDocument).where(EnterpriseDocument.org_id == org_id)
+    caller_org_id = str(user_context["organization_id"])
+    query = select(EnterpriseDocument).where(EnterpriseDocument.org_id == caller_org_id)
     if doc_type:
         query = query.where(EnterpriseDocument.doc_type == doc_type)
     

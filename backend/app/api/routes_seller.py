@@ -37,8 +37,10 @@ def get_seller_overview(
     """Aggregate seller metrics: total revenue, active RFQs, active POs, capacity utilization."""
     org = db.query(Organization).filter(Organization.id == current_user.organization_id).first()
     if not org or org.type != "seller":
-        # If logged in as buyer, provide seller1's overview for demonstration
-        org = db.query(Organization).filter(Organization.type == "seller").first()
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: Seller workspace is restricted to authorized seller organizations",
+        )
 
     supp_profile = db.query(SupplierProfile).filter(SupplierProfile.seller_org_id == org.id).first()
     supp_id = supp_profile.id if supp_profile else None
@@ -89,7 +91,10 @@ def get_seller_catalog(
     """Retrieve seller's own product catalog with private costs and margin limits."""
     org = db.query(Organization).filter(Organization.id == current_user.organization_id).first()
     if not org or org.type != "seller":
-        org = db.query(Organization).filter(Organization.type == "seller").first()
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: Private seller catalog is restricted to authorized seller organizations",
+        )
 
     supp_profile = db.query(SupplierProfile).filter(SupplierProfile.seller_org_id == org.id).first()
     if not supp_profile:
@@ -127,7 +132,10 @@ def get_seller_orders(
     """Retrieve Purchase Orders awarded to this seller."""
     org = db.query(Organization).filter(Organization.id == current_user.organization_id).first()
     if not org or org.type != "seller":
-        org = db.query(Organization).filter(Organization.type == "seller").first()
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: Seller purchase orders are restricted to authorized seller organizations",
+        )
 
     orders = (
         db.query(EnterprisePurchaseOrder)
@@ -154,3 +162,55 @@ def get_seller_orders(
             "created_at": o.created_at.isoformat(),
         })
     return results
+
+
+@router.put("/catalog/{item_id}")
+def update_seller_catalog_item(
+    item_id: str,
+    req: UpdateCatalogItemRequest,
+    current_user: EnterpriseUser = Depends(get_current_user),
+    db: Session = Depends(get_sync_db),
+):
+    """Update private catalog item parameters with strict seller ownership verification."""
+    org = db.query(Organization).filter(Organization.id == current_user.organization_id).first()
+    if not org or org.type != "seller":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: Only seller organizations may update catalog parameters",
+        )
+
+    supp_profile = db.query(SupplierProfile).filter(SupplierProfile.seller_org_id == org.id).first()
+    if not supp_profile:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Supplier profile not found")
+
+    item = db.query(SupplierCatalogItem).filter(SupplierCatalogItem.id == item_id).first()
+    if not item:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Catalog item not found")
+
+    # Strict ownership verification: Seller A cannot update Seller B's catalog item
+    if item.supplier_profile_id != supp_profile.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: You do not have permission to modify another supplier's catalog item",
+        )
+
+    if req.unit_price is not None:
+        item.unit_price = req.unit_price
+    if req.monthly_capacity is not None:
+        item.monthly_capacity = req.monthly_capacity
+    if req.lead_time_days is not None:
+        item.lead_time_days = req.lead_time_days
+    if req.min_order_qty is not None:
+        item.min_order_qty = req.min_order_qty
+    if req.floor_margin_percent is not None:
+        item.floor_margin_percent = req.floor_margin_percent
+
+    db.commit()
+    db.refresh(item)
+    return {
+        "success": True,
+        "message": "Catalog item updated successfully",
+        "item_id": str(item.id),
+        "unit_price": item.unit_price,
+        "floor_margin_percent": item.floor_margin_percent,
+    }

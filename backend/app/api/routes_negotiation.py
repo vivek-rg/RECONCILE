@@ -52,6 +52,13 @@ async def initiate_negotiation(
     if not rfq:
         raise HTTPException(status_code=404, detail="RFQ not found")
 
+    user_org = db.query(Organization).filter(Organization.id == current_user.organization_id).first()
+    if not user_org or user_org.type != "buyer" or rfq.buyer_org_id != user_org.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: Only the issuing buyer organization can initiate negotiation for this RFQ",
+        )
+
     # Check if existing negotiation exists
     existing = db.query(Negotiation).filter(Negotiation.quotation_id == quote.id).first()
     if existing:
@@ -155,6 +162,13 @@ def get_negotiation_detail(
     if not neg:
         raise HTTPException(status_code=404, detail="Negotiation session not found")
 
+    user_org_id = current_user.organization_id
+    if user_org_id != neg.buyer_org_id and user_org_id != neg.seller_org_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: You are not an authorized party to this negotiation",
+        )
+
     quote = db.query(Quotation).filter(Quotation.id == neg.quotation_id).first()
     comp = db.query(Component).filter(Component.id == quote.component_id).first() if quote else None
     supp = db.query(SupplierProfile).filter(SupplierProfile.id == quote.supplier_profile_id).first() if quote else None
@@ -202,7 +216,18 @@ async def execute_round(
     current_user: EnterpriseUser = Depends(get_current_user),
     db: Session = Depends(get_sync_db),
 ):
-    """Advance to the next negotiation round."""
+    """Advance to the next negotiation round with tenant validation."""
+    neg = db.query(Negotiation).filter(Negotiation.id == negotiation_id).first()
+    if not neg:
+        raise HTTPException(status_code=404, detail="Negotiation session not found")
+
+    user_org_id = current_user.organization_id
+    if user_org_id != neg.buyer_org_id and user_org_id != neg.seller_org_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: You are not an authorized party to this negotiation",
+        )
+
     correlation_id = f"corr_neg_round_{negotiation_id[:8]}"
     return await tool_execute_negotiation_round(
         db=db,
@@ -218,10 +243,17 @@ def accept_negotiation(
     current_user: EnterpriseUser = Depends(get_current_user),
     db: Session = Depends(get_sync_db),
 ):
-    """Explicitly accept current counteroffer terms."""
+    """Explicitly accept current counteroffer terms with buyer party validation."""
     neg = db.query(Negotiation).filter(Negotiation.id == negotiation_id).first()
     if not neg:
-        raise HTTPException(status_code=404, detail="Negotiation not found")
+        raise HTTPException(status_code=404, detail="Negotiation session not found")
+
+    user_org = db.query(Organization).filter(Organization.id == current_user.organization_id).first()
+    if not user_org or user_org.type != "buyer" or neg.buyer_org_id != user_org.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: Only the buyer party can accept negotiation terms",
+        )
 
     neg.status = "agreed"
     neg.agreed_unit_price = neg.current_offered_price
