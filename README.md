@@ -7,7 +7,7 @@
 [![Frontend](https://img.shields.io/badge/Frontend-React%2019%20%7C%20TypeScript%20%7C%20Vite%208-61dafb?style=flat-square&logo=react)](.)
 [![Database](https://img.shields.io/badge/Database-PostgreSQL%20%7C%20Supabase-336791?style=flat-square&logo=postgresql)](.)
 [![Optimization](https://img.shields.io/badge/Optimization-Google%20OR--Tools%20%28MILP%29-F9AB00?style=flat-square)](.)
-[![LLM Resilience](https://img.shields.io/badge/LLM-Groq%20Multi--Key%20Failover-orange?style=flat-square)](.)
+[![LLM Resilience](https://img.shields.io/badge/LLM-Multi--Provider%20Inference%20Failover-orange?style=flat-square)](.)
 [![Test Suite](https://img.shields.io/badge/Tests-76%2F76%20Passing-brightgreen?style=flat-square)](.)
 
 ---
@@ -34,7 +34,7 @@ Modern global supply chains and procurement organizations face three structural 
 
 RECONCILE solves these challenges through a dual-engine architecture:
 
-- **Probabilistic Layer (Groq / Llama 3.3 70B Versatile)**: Confined strictly to natural language processing, vendor reply extraction, grounded contextual narratives, and human-facing summaries. LLMs are never permitted to execute code, mutate status fields, or calculate final monetary amounts.
+- **Probabilistic Layer (AI Inference Engine with Multi-Key Failover)**: Confined strictly to natural language processing, vendor reply extraction, grounded contextual narratives, and human-facing summaries. LLMs are never permitted to execute code, mutate status fields, or calculate final monetary amounts.
 - **Deterministic Layer (Python, SQLAlchemy, Google OR-Tools, PostgreSQL)**: Executes all pricing math, landed-cost evaluations, multi-criteria scoring (MCDA), capacity allocation optimization, state-machine transitions, policy validation, and audit recording.
 
 ---
@@ -53,7 +53,7 @@ RECONCILE solves these challenges through a dual-engine architecture:
 10. **Digital Twin Scenario Simulator**: 3-stage deterministic simulation (`Current` $\to$ `Scenario Shock` $\to$ `Optimized Allocation`) for price shocks, supplier failures, and freight hikes.
 11. **4-Way Financial Reconciliation**: Automated match auditing across Quotation $\to$ Purchase Order $\to$ Inbound Shipment $\to$ Vendor Invoice.
 12. **Master Data Quality Engine**: Continuous anomaly detection for zero-prices, expired quotes, orphan records, and lead-time outliers.
-13. **Enterprise Operations & Telemetry Center**: Measured database latencies, Groq round-trip times, ERP adapter health, and unified `TRACE-ID` tracking.
+13. **Enterprise Operations & Telemetry Center**: Measured database latencies, AI service round-trip times, ERP adapter health, and unified `TRACE-ID` tracking.
 14. **AI Fleet Governance**: Explicit capability boundaries, permitted tool registries, autonomous action thresholds, and sandbox verification.
 
 ---
@@ -358,26 +358,32 @@ RECONCILE/
 │   ├── app/
 │   │   ├── agents/            # Specialized agents (Buyer, Seller, Reasoning, Messaging)
 │   │   ├── api/               # FastAPI REST route controllers
-│   │   ├── core/              # Auth, security, Groq key rotation engine
+│   │   ├── core/              # Auth, security, key rotation engine
 │   │   ├── db/                # SQLAlchemy session, engine, and base mixins
 │   │   ├── models/            # Enterprise database models
 │   │   ├── schemas/           # Pydantic validation schemas
 │   │   └── services/          # Core deterministic business engines
+│   │       ├── data_quality_engine.py
 │   │       ├── decision_ledger_service.py
 │   │       ├── digital_twin_simulator.py
 │   │       ├── financial_reconciliation_service.py
-│   │       ├── master_data_quality_engine.py
+│   │       ├── groq_provider.py
 │   │       ├── policy_as_code_engine.py
-│   │       ├── procurement_risk_graph.py
+│   │       ├── pricing_calculation_engine.py
+│   │       ├── risk_graph_engine.py
+│   │       ├── supplier_scorecard_engine.py
 │   │       └── workflow_engine.py
+│   ├── seed/                  # Seed scripts
+│   │   ├── seed_enterprise_demo.py
+│   │   ├── seed_real_suppliers.py
+│   │   └── seed_synthetic.py
 │   ├── tests/                 # 76-test enterprise suite
 │   │   ├── test_enterprise_expansion.py
 │   │   ├── test_enterprise_hardening.py
 │   │   ├── test_enterprise_platform.py
 │   │   ├── test_enterprise_suite.py
 │   │   └── test_phase1_to_phase8.py
-│   ├── requirements.txt
-│   └── seed_enterprise.py     # Deterministic demo data generator
+│   └── requirements.txt
 ├── frontend/
 │   ├── src/
 │   │   ├── api/               # Typed API client
@@ -450,7 +456,7 @@ source reco/bin/activate
 pip install -r requirements.txt
 
 # Run database migrations and seed deterministic data
-python seed_enterprise.py
+python seed/seed_enterprise_demo.py
 
 # Start FastAPI development server
 uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
@@ -510,11 +516,10 @@ All accounts use password: `123`
 
 | Role | Email | Organization | Type |
 |---|---|---|---|
-| **Procurement Admin** | `admin@gmail.com` | Apex Consumer Electronics | Buyer |
-| **Buyer Lead** | `buyer@gmail.com` | Apex Mobile Technologies | Buyer |
-| **Seller 1 (RAM)** | `seller1@gmail.com` | Semicon Precision India | Seller |
-| **Seller 2 (Display)** | `seller2@gmail.com` | OptoDisplay Tech Ltd | Seller |
-| **Seller 3 (Camera)** | `seller3@gmail.com` | SensorFab Microelectronics | Seller |
+| **Buyer Lead** | `buyer@gmail.com` | Apex Mobile Technologies Inc. | Buyer |
+| **Seller 1 (RAM)** | `seller1@gmail.com` | Micronix Semiconductor Ltd. | Seller |
+| **Seller 2 (Display)** | `seller2@gmail.com` | Lumina Optronics Co. | Seller |
+| **Seller 3 (Camera)** | `seller3@gmail.com` | OptiCore Sensor Labs | Seller |
 
 ---
 
@@ -570,8 +575,3 @@ RECONCILE builds upon foundational literature in multi-agent systems, supply cha
 - *Policy-as-Code and Formal Verification in Distributed Systems* (DeTreville et al.)
 
 ---
-
-## Contributors
-
-- **Sohan** — Lead Architect & Full-Stack Systems Engineer
-- **Google DeepMind Antigravity Team** — AI Systems & Agent Architecture Guidance
