@@ -276,6 +276,10 @@ export const api = {
   // Enterprise Transformation Platform APIs
   // ==========================================
 
+  // Executive Dashboard — Real KPIs from database
+  getEnterpriseKPIs: () =>
+    fetchJson<{ status: string; currency: string; kpis: any }>('/dashboard/enterprise-kpis'),
+
   // Decision Ledger & Explainability
   getDecisionLedgerList: (limit = 50) =>
     fetchJson<import('../types').DecisionLedgerItem[]>(`/decision-ledger/list?limit=${limit}`),

@@ -229,6 +229,8 @@ export interface ComponentDetail {
   sourcing_strategy: {
     primary_supplier: string;
     backup_supplier: string;
+    primary_allocation_pct?: number;
+    backup_allocation_pct?: number;
     split_ratio: string;
     total_monthly_spend: number;
   };
