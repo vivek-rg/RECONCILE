@@ -289,7 +289,7 @@ class DecisionLedgerService:
         return record
 
     @classmethod
-    async def list_decisions(
+    async def list_decisions_async(
         cls,
         db: AsyncSession,
         organization_id: str,

@@ -83,18 +83,30 @@ class RiskGraphEngine:
         if not self.db:
             return {}
 
-        supplier = self.db.query(SupplierProfile).filter(SupplierProfile.id == supplier_id).first()
+        clean_id = str(supplier_id).replace("sup-", "").strip()
+        try:
+            target_uuid = uuid.UUID(clean_id)
+        except (ValueError, TypeError, AttributeError):
+            # Try searching by supplier name as fallback
+            supplier = self.db.query(SupplierProfile).filter(SupplierProfile.name.ilike(f"%{supplier_id}%")).first()
+            if not supplier:
+                return {}
+            target_uuid = supplier.id
+
+        supplier = self.db.query(SupplierProfile).filter(SupplierProfile.id == target_uuid).first()
         if not supplier:
             return {}
 
+        supplier_id_str = str(supplier.id)
+
         # Affected catalog and components
-        cat_items = self.db.query(SupplierCatalogItem).filter(SupplierCatalogItem.supplier_profile_id == supplier_id).all()
+        cat_items = self.db.query(SupplierCatalogItem).filter(SupplierCatalogItem.supplier_profile_id == target_uuid).all()
         comp_ids = [ci.component_id for ci in cat_items]
         affected_comps = self.db.query(Component).filter(Component.id.in_(comp_ids)).all() if comp_ids else []
 
         # Affected POs
         affected_pos = self.db.query(EnterprisePurchaseOrder).filter(
-            EnterprisePurchaseOrder.supplier_profile_id == supplier_id,
+            EnterprisePurchaseOrder.supplier_profile_id == target_uuid,
             EnterprisePurchaseOrder.status.in_(["pending_approval", "approved", "acknowledged", "in_transit"])
         ).all()
 
@@ -110,7 +122,7 @@ class RiskGraphEngine:
         # Alternative suppliers
         alt_suppliers = (
             self.db.query(SupplierProfile)
-            .filter(SupplierProfile.id != supplier_id, SupplierProfile.status == "active")
+            .filter(SupplierProfile.id != target_uuid, SupplierProfile.status == "active")
             .limit(3)
             .all()
         )

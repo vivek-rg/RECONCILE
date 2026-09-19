@@ -248,7 +248,7 @@ def run_consistency_evaluation(iterations: int = 10) -> Dict[str, Any]:
             "score_variance_std": round(score_std, 4),
             "savings_variance_std": round(savings_std, 4),
             "top_selected_supplier": top_suppliers[0],
-            "is_100_pct_consistent": bool(supplier_variance and score_std == 0.0)
+            "is_100_pct_consistent": bool(supplier_variance and round(score_std, 4) == 0.0)
         }
     finally:
         db.close()

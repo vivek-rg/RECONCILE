@@ -233,61 +233,41 @@ class DigitalTwinSimulator:
         deficit_to_reallocate = 0.0
 
         if scenario_type == "supplier_failure":
+            optimized_allocations = [dict(a) for a in scenario_allocations]
             deficit_to_reallocate = sum(a["allocated_units"] for a in current_allocations if a["supplier_id"] == target_supp.id)
-            quota_per_alt = deficit_to_reallocate / max(len(alt_suppliers), 1)
-            for supp in alt_suppliers:
-                sp = supp.supplier_products[0] if supp.supplier_products else None
-                unit_p = sp.price if sp else 25.0
-                units = 1000.0 + quota_per_alt
-                cost = units * unit_p
-                opt_spend += cost
-                optimized_allocations.append({
-                    "supplier_id": supp.id,
-                    "supplier_name": supp.name,
-                    "product_id": sp.product_id if sp else "PROD",
-                    "allocated_units": round(units, 0),
-                    "unit_price": unit_p,
-                    "total_cost": round(cost, 2),
-                    "reallocation_note": f"Absorbed +{round(quota_per_alt)} units from failed supplier",
-                })
+            alt_allocs = [a for a in optimized_allocations if a["supplier_id"] != target_supp.id]
+            if alt_allocs and deficit_to_reallocate > 0:
+                quota_per_alt = deficit_to_reallocate / len(alt_allocs)
+                for a in alt_allocs:
+                    a["allocated_units"] = round(a["allocated_units"] + quota_per_alt, 0)
+                    a["total_cost"] = round(a["allocated_units"] * a["unit_price"], 2)
+                    a["reallocation_note"] = f"Absorbed +{round(quota_per_alt)} units from failed supplier"
+            opt_spend = sum(a["total_cost"] for a in optimized_allocations)
         elif scenario_type == "price_shock":
-            # Shift 60% of volume away from shocked supplier to best alternative
-            shocked_units = sum(a["allocated_units"] for a in current_allocations if a["supplier_id"] == target_supp.id)
-            reallocated_units = shocked_units * 0.60
-            remaining_shocked = shocked_units * 0.40
+            optimized_allocations = [dict(a) for a in scenario_allocations]
+            target_allocs = [a for a in optimized_allocations if a["supplier_id"] == target_supp.id]
+            alt_allocs = [a for a in optimized_allocations if a["supplier_id"] != target_supp.id]
 
-            # Retain reduced quota for target
-            sp_target = target_supp.supplier_products[0] if target_supp.supplier_products else None
-            shocked_unit_p = round((sp_target.price if sp_target else 20.0) * (1.0 + (magnitude_pct / 100.0)), 2)
-            target_cost = remaining_shocked * shocked_unit_p
-            opt_spend += target_cost
-            optimized_allocations.append({
-                "supplier_id": target_supp.id,
-                "supplier_name": target_supp.name,
-                "product_id": sp_target.product_id if sp_target else "PROD",
-                "allocated_units": round(remaining_shocked, 0),
-                "unit_price": shocked_unit_p,
-                "total_cost": round(target_cost, 2),
-                "reallocation_note": "Volume throttled down by 60% due to price surge",
-            })
+            reallocated_total = 0.0
+            for a in target_allocs:
+                orig_units = a["allocated_units"]
+                shift = orig_units * 0.60
+                a["allocated_units"] = round(orig_units - shift, 0)
+                a["total_cost"] = round(a["allocated_units"] * a["unit_price"], 2)
+                a["reallocation_note"] = "Volume throttled down by 60% due to price surge"
+                reallocated_total += shift
 
-            # Distribute shifted volume
-            quota_alt = reallocated_units / max(len(alt_suppliers), 1)
-            for supp in alt_suppliers:
-                sp = supp.supplier_products[0] if supp.supplier_products else None
-                unit_p = sp.price if sp else 22.0
-                units = 1000.0 + quota_alt
-                cost = units * unit_p
-                opt_spend += cost
-                optimized_allocations.append({
-                    "supplier_id": supp.id,
-                    "supplier_name": supp.name,
-                    "product_id": sp.product_id if sp else "PROD",
-                    "allocated_units": round(units, 0),
-                    "unit_price": unit_p,
-                    "total_cost": round(cost, 2),
-                    "reallocation_note": f"Secured +{round(quota_alt)} hedged volume",
-                })
+            if alt_allocs and reallocated_total > 0:
+                # Sort alternative allocations by unit price and distribute shifted volume to the lowest-cost alternatives
+                cheapest_alts = sorted(alt_allocs, key=lambda x: x["unit_price"])
+                chosen_alts = cheapest_alts[:min(3, len(cheapest_alts))]
+                per_alt = reallocated_total / len(chosen_alts)
+                for a in chosen_alts:
+                    a["allocated_units"] = round(a["allocated_units"] + per_alt, 0)
+                    a["total_cost"] = round(a["allocated_units"] * a["unit_price"], 2)
+                    a["reallocation_note"] = f"Secured +{round(per_alt)} hedged volume"
+
+            opt_spend = sum(a["total_cost"] for a in optimized_allocations)
         else:
             optimized_allocations = scenario_allocations
             opt_spend = scenario_spend
