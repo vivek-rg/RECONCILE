@@ -17,6 +17,37 @@ from app.integration.csv_ingest import ingest_suppliers_csv
 router = APIRouter()
 
 
+@router.get("/risks")
+async def list_risks_for_app(
+    db: AsyncSession = Depends(get_async_db),
+):
+    """List detected supply chain risk events formatted for frontend RiskEvent interface."""
+    from datetime import datetime, timezone
+    stmt = (
+        select(DisruptionEvent)
+        .options(selectinload(DisruptionEvent.affected_orders))
+        .order_by(DisruptionEvent.detected_at.desc())
+        .limit(50)
+    )
+    result = await db.execute(stmt)
+    events = result.scalars().all()
+    results = []
+    for ev in events:
+        results.append({
+            "id": str(ev.id),
+            "title": f"{ev.type.replace('_', ' ').title()} Alert ({ev.source.replace('_', ' ').title()})",
+            "category": ev.type.upper(),
+            "severity": ev.severity.upper(),
+            "status": "DETECTED",
+            "probability_score": 0.85,
+            "impact_score": 0.80,
+            "composite_risk_score": 82.5 if ev.severity in ("critical", "high") else 55.0,
+            "description": f"Real-time telemetry detected {ev.severity} disruption from {ev.source} signal.",
+            "created_at": ev.detected_at.isoformat() if ev.detected_at else datetime.now(timezone.utc).isoformat(),
+        })
+    return results
+
+
 @router.get("/events", response_model=List[DisruptionEventResponse])
 async def list_disruption_events(
     event_type: Optional[str] = Query(None, description="Filter by event type (e.g. disruption, price_shock)"),

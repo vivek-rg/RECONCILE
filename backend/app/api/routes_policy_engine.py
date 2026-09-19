@@ -33,6 +33,46 @@ class PolicyEvaluationRequest(BaseModel):
     context: Dict[str, Any]
 
 
+@router.get("/policies")
+def list_policies_for_app(
+    db: Session = Depends(get_sync_db),
+    user_context: Dict[str, Any] = Depends(get_current_user_context),
+):
+    """Lists enterprise governance policies formatted for frontend Policy interface."""
+    from app.models.enterprise import ApprovalPolicy
+    policies = db.query(ApprovalPolicy).all()
+    return [
+        {
+            "id": str(p.id),
+            "name": p.name,
+            "code": p.rule_id,
+            "policy_type": p.condition_type,
+            "enforcement_level": "MANDATORY" if p.action_type in ("reject", "requires_approval") else "WARNING",
+            "threshold_value": p.threshold_value,
+            "threshold_unit": "INR" if "po_value" in p.condition_type or "spend" in p.condition_type else "PERCENT",
+            "is_active": p.is_active if hasattr(p, "is_active") else True,
+            "description": p.description or p.name,
+        }
+        for p in policies
+    ]
+
+
+@router.post("/policies/evaluate/{rec_id}")
+def evaluate_recommendation_policy_route(
+    rec_id: str,
+    db: Session = Depends(get_sync_db),
+    user_context: Dict[str, Any] = Depends(get_current_user_context),
+):
+    """Evaluates policies against a specific recommendation."""
+    from app.models.recommendation import Recommendation
+    from app.policy.policy_engine import policy_engine
+    rec = db.query(Recommendation).filter(Recommendation.id == rec_id).first()
+    if not rec:
+        raise HTTPException(status_code=404, detail="Recommendation not found")
+    decision = policy_engine.evaluate_policy(rec, db=db)
+    return decision.model_dump()
+
+
 @router.get("/policies/definitions")
 def list_policy_definitions(
     db: Session = Depends(get_sync_db),

@@ -125,6 +125,20 @@ async def evaluate_recommendation_policy(
         sync_db.close()
 
 
+@router.get("/approvals/pending", response_model=List[RecommendationResponse])
+async def list_pending_approvals(db: AsyncSession = Depends(get_async_db)):
+    """List recommendations requiring approval."""
+    query = (
+        select(Recommendation)
+        .options(selectinload(Recommendation.actions), selectinload(Recommendation.rfq_messages))
+        .where(Recommendation.status.in_(["pending_review", "requires_approval"]))
+        .order_by(Recommendation.generated_at.desc())
+    )
+    result = await db.execute(query)
+    return result.scalars().all()
+
+
+@router.post("/approvals/{recommendation_id}/approve", response_model=RecommendationResponse)
 @router.post("/recommendations/{recommendation_id}/approve", response_model=RecommendationResponse)
 async def approve_recommendation(
     recommendation_id: str,
@@ -166,6 +180,7 @@ async def approve_recommendation(
     return result.scalars().first()
 
 
+@router.post("/approvals/{recommendation_id}/reject", response_model=RecommendationResponse)
 @router.post("/recommendations/{recommendation_id}/reject", response_model=RecommendationResponse)
 async def reject_recommendation(
     recommendation_id: str,

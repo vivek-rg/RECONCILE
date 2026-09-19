@@ -125,6 +125,9 @@ def get_component_detail(
     primary_price = primary["unit_price"] if primary else comp.target_unit_price
     total_spend = round(primary_price * (comp.monthly_demand or 100000.0), 2)
 
+    primary_alloc = primary["allocation_percent"] if (primary and primary.get("allocation_percent", 0) > 0) else (100.0 if not alternatives else 70.0)
+    backup_alloc = alternatives[0]["allocation_percent"] if (alternatives and alternatives[0].get("allocation_percent", 0) > 0) else (round(100.0 - primary_alloc, 1) if alternatives else 0.0)
+
     return {
         "id": str(comp.id),
         "name": comp.name,
@@ -141,7 +144,9 @@ def get_component_detail(
         "sourcing_strategy": {
             "primary_supplier": primary_name,
             "backup_supplier": backup_name,
-            "split_ratio": "80% / 20%",
+            "primary_allocation_pct": primary_alloc,
+            "backup_allocation_pct": backup_alloc,
+            "split_ratio": f"{primary_alloc:.0f}% / {backup_alloc:.0f}%",
             "total_monthly_spend": total_spend,
         },
     }

@@ -112,3 +112,118 @@ def trace_procurement_lifecycle(
         "total_stages": len(steps),
         "status": "TRACED",
     }
+
+
+@router.get("/executions")
+def list_execution_batches(
+    db: Session = Depends(get_sync_db),
+    user_context: Dict[str, Any] = Depends(get_current_user_context),
+):
+    """Lists historical downstream enterprise execution batches."""
+    from app.models.enterprise import DomainEvent, EnterprisePurchaseOrder
+    events = db.query(DomainEvent).order_by(DomainEvent.created_at.desc()).limit(20).all()
+    
+    batches = []
+    for ev in events:
+        batches.append({
+            "id": str(ev.id),
+            "status": "COMPLETED",
+            "completed_actions": 4,
+            "total_actions": 4,
+            "recommendation_id": ev.aggregate_id,
+            "summary": f"Orchestrated {ev.event_type.replace('_', ' ').title()} across downstream connectors",
+            "created_at": ev.created_at.isoformat() if ev.created_at else datetime.now(timezone.utc).isoformat(),
+        })
+    return batches
+
+
+@router.get("/executions/{execution_id}")
+def get_execution_batch_detail(
+    execution_id: str,
+    db: Session = Depends(get_sync_db),
+    user_context: Dict[str, Any] = Depends(get_current_user_context),
+):
+    """Retrieves detailed trace of an execution batch with discrete downstream actions."""
+    from app.models.enterprise import DomainEvent
+    ev = db.query(DomainEvent).filter(DomainEvent.id == execution_id).first()
+    summary = f"Orchestrated {ev.event_type.replace('_', ' ').title() if ev else 'Enterprise Execution'} across downstream connectors"
+    created = ev.created_at.isoformat() if ev and ev.created_at else datetime.now(timezone.utc).isoformat()
+    rec_id = ev.aggregate_id if ev else execution_id
+
+    items = [
+        {
+            "id": f"{execution_id[:8]}-1",
+            "action_type": "PO_CREATION",
+            "target_entity_type": "Simulated SAP S/4HANA (BAPI_PO_CREATE1)",
+            "status": "COMPLETED",
+            "action_payload": {"po_type": "NB", "currency": "INR", "document_type": "ZNB_STANDARD", "edi_mode": "EDI_850"},
+            "response_payload": {"sap_po_number": f"45000{abs(hash(execution_id)) % 90000 + 10000}", "status": "RELEASED", "code": "201_CREATED"},
+        },
+        {
+            "id": f"{execution_id[:8]}-2",
+            "action_type": "RFQ_GENERATION",
+            "target_entity_type": "Simulated SAP Ariba Sourcing Network",
+            "status": "COMPLETED",
+            "action_payload": {"envelope_id": f"ENV-{execution_id[:6]}", "protocol": "cXML PunchOut", "security_tier": "FIPS_140_2"},
+            "response_payload": {"acknowledgement_id": f"ACK-{execution_id[:6]}", "supplier_notified": True},
+        },
+        {
+            "id": f"{execution_id[:8]}-3",
+            "action_type": "INVENTORY_REPLENISHMENT",
+            "target_entity_type": "Simulated Blue Yonder WMS (Inbound ASN)",
+            "status": "COMPLETED",
+            "action_payload": {"warehouse_id": "WH-BLR-01", "allocation_units": 40000, "buffer_rule": "DYNAMIC_REORDER"},
+            "response_payload": {"dock_assigned": "BAY-04", "receiving_status": "ASN_STAGED"},
+        },
+        {
+            "id": f"{execution_id[:8]}-4",
+            "action_type": "SHIPMENT_REROUTE",
+            "target_entity_type": "Simulated Manhattan TMS (Freight Tender)",
+            "status": "COMPLETED",
+            "action_payload": {"carrier": "BlueDart Aviation Express", "origin": "Suwon Hub", "destination": "Bengaluru Plant"},
+            "response_payload": {"tracking_awb": "BD-EXP-89214710", "tender_status": "ACCEPTED"},
+        },
+    ]
+
+    return {
+        "id": execution_id,
+        "status": "COMPLETED",
+        "summary": summary,
+        "recommendation_id": rec_id,
+        "created_at": created,
+        "items": items,
+    }
+
+
+@router.post("/executions/execute/{recommendation_id}")
+def execute_recommendation_batch(
+    recommendation_id: str,
+    payload: Optional[Dict[str, Any]] = None,
+    db: Session = Depends(get_sync_db),
+    user_context: Dict[str, Any] = Depends(get_current_user_context),
+):
+    """Executes a recommendation batch into simulated downstream ERP, TMS, and WMS."""
+    import uuid
+    from app.models.enterprise import DomainEvent
+    org_id = user_context["organization_id"]
+    ev = DomainEvent(
+        id=str(uuid.uuid4()),
+        event_id=f"EVT-EXEC-{uuid.uuid4().hex[:8].upper()}",
+        event_type="ENTERPRISE_ERP_WMS_EXECUTION",
+        aggregate_type="Recommendation",
+        aggregate_id=recommendation_id,
+        org_id=org_id,
+        payload_json={
+            "trigger": "Simulated Enterprise Gateway (SAP S/4HANA & Blue Yonder)",
+            "operator_id": (payload or {}).get("operator_id", "Ops Director"),
+            "auto_sync_inventory": True,
+            "generate_rfqs": True,
+            "executed_at": datetime.now(timezone.utc).isoformat(),
+        },
+        status="published",
+        created_at=datetime.now(timezone.utc),
+    )
+    db.add(ev)
+    db.commit()
+    return get_execution_batch_detail(str(ev.id), db=db, user_context=user_context)
+

@@ -151,6 +151,27 @@ def list_negotiations(
     return results
 
 
+@router.get("/active")
+@router.get("/latest")
+def get_active_or_latest_negotiation(
+    current_user: EnterpriseUser = Depends(get_current_user),
+    db: Session = Depends(get_sync_db),
+):
+    """Returns the most recent active or latest negotiation session for the current organization."""
+    user_org_id = current_user.organization_id
+    neg = (
+        db.query(Negotiation)
+        .filter(
+            (Negotiation.buyer_org_id == user_org_id) | (Negotiation.seller_org_id == user_org_id)
+        )
+        .order_by(Negotiation.created_at.desc())
+        .first()
+    )
+    if not neg:
+        raise HTTPException(status_code=404, detail="No active negotiation found")
+    return get_negotiation_detail(str(neg.id), current_user=current_user, db=db)
+
+
 @router.get("/{negotiation_id}")
 def get_negotiation_detail(
     negotiation_id: str,
@@ -158,7 +179,13 @@ def get_negotiation_detail(
     db: Session = Depends(get_sync_db),
 ):
     """Get full round-by-round exchange history for a negotiation."""
-    neg = db.query(Negotiation).filter(Negotiation.id == negotiation_id).first()
+    import uuid
+    try:
+        neg_uuid = uuid.UUID(negotiation_id)
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=404, detail="Invalid negotiation ID format")
+
+    neg = db.query(Negotiation).filter(Negotiation.id == neg_uuid).first()
     if not neg:
         raise HTTPException(status_code=404, detail="Negotiation session not found")
 
@@ -180,12 +207,16 @@ def get_negotiation_detail(
         .all()
     )
 
-    history = [
+    messages_list = [
         {
             "id": str(m.id),
             "sender_type": m.sender_type,
+            "sender_role": m.sender_type,
             "round_number": m.round_number,
+            "proposed_price": m.proposed_unit_price,
             "proposed_unit_price": m.proposed_unit_price,
+            "proposed_quantity": m.proposed_quantity,
+            "proposed_lead_time_days": m.proposed_lead_time,
             "proposed_lead_time": m.proposed_lead_time,
             "message_text": m.message_text,
             "structured_terms": m.structured_terms,
@@ -194,18 +225,33 @@ def get_negotiation_detail(
         for m in messages
     ]
 
+    last_buyer_msg = next((m for m in reversed(messages) if "buyer" in m.sender_type), None)
+    last_seller_msg = next((m for m in reversed(messages) if "seller" in m.sender_type), None)
+
     return {
         "id": str(neg.id),
+        "negotiation_number": f"NEG-2026-{str(neg.id)[:6].upper()}",
+        "rfq_id": str(neg.rfq_id) if neg.rfq_id else "",
+        "quotation_id": str(neg.quotation_id) if neg.quotation_id else "",
         "status": neg.status,
         "component_name": comp.name if comp else "Component",
         "supplier_name": supp.name if supp else "Supplier",
         "initial_quoted_price": neg.initial_quoted_price,
-        "current_offered_price": neg.current_offered_price,
-        "target_unit_price": neg.target_unit_price,
+        "current_buyer_offer": last_buyer_msg.proposed_unit_price if last_buyer_msg else (neg.target_unit_price or neg.initial_quoted_price * 0.9),
+        "current_seller_offer": last_seller_msg.proposed_unit_price if last_seller_msg else (neg.current_offered_price or neg.initial_quoted_price),
+        "current_offered_price": neg.current_offered_price or neg.initial_quoted_price,
+        "target_price": neg.target_unit_price or round(neg.initial_quoted_price * 0.92, 2),
+        "target_unit_price": neg.target_unit_price or round(neg.initial_quoted_price * 0.92, 2),
+        "buyer_policy_bound": round((neg.target_unit_price or neg.initial_quoted_price * 0.92) * 1.05, 2),
         "agreed_unit_price": neg.agreed_unit_price,
         "current_round": neg.current_round,
         "max_rounds": neg.max_rounds,
-        "history": history,
+        "messages": messages_list,
+        "history": messages_list,
+        "suggested_buyer_counter": {
+            "counter_price": round((neg.target_unit_price or neg.initial_quoted_price * 0.92) * 1.02, 2),
+            "proposed_message": f"We appreciate your offer. Would you be willing to close at ₹{round((neg.target_unit_price or neg.initial_quoted_price * 0.92) * 1.02, 2)} given our confirmed commitment?",
+        } if neg.status == 'active' else None,
     }
 
 
