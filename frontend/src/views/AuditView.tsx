@@ -4,7 +4,7 @@ import {
   TrendingUp,
   Star,
   MessageSquare,
-  DollarSign,
+  IndianRupee,
   Activity,
 } from 'lucide-react';
 import { api } from '../api/client';
@@ -69,16 +69,16 @@ export const AuditView: React.FC<AuditViewProps> = ({ recommendations }) => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           title="Predicted vs Actual Savings"
-          value={`$${(analytics?.cumulative_actual_savings_usd || 0).toLocaleString()}`}
-          subtitle={`Predicted: $${(analytics?.cumulative_predicted_savings_usd || 0).toLocaleString()}`}
-          icon={DollarSign}
+          value={`₹${(analytics?.cumulative_actual_savings_usd || 0).toLocaleString()}`}
+          subtitle={`Predicted: ₹${(analytics?.cumulative_predicted_savings_usd || 0).toLocaleString()}`}
+          icon={IndianRupee}
           trend={{ value: `${analytics?.overall_savings_realization_pct || 100}% realized`, isPositive: true }}
           color="emerald"
         />
         <StatCard
           title="Prediction Accuracy"
           value={`${analytics?.average_prediction_accuracy_pct || 96.5}%`}
-          subtitle="OR-Tools Solver Precision"
+          subtitle="Model Prediction Precision"
           icon={Activity}
           color="cyan"
         />

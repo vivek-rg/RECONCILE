@@ -75,7 +75,7 @@ export const ComponentIntelligenceView: React.FC<ComponentIntelligenceViewProps>
       setAiExplanation(res.grounded_explanation);
     } catch (err) {
       console.error('AI explanation error:', err);
-      setAiExplanation('Unable to contact Groq provider. Deterministic sourcing priorities remain active.');
+      setAiExplanation('Unable to contact AI analysis service. Deterministic sourcing priorities remain active.');
     } finally {
       setExplaining(false);
     }
@@ -241,16 +241,16 @@ export const ComponentIntelligenceView: React.FC<ComponentIntelligenceViewProps>
                     className="px-3.5 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-xs font-medium flex items-center gap-2 transition-all cursor-pointer"
                   >
                     <Sparkles className={`w-3.5 h-3.5 ${explaining ? 'animate-spin' : 'text-indigo-500'}`} />
-                    {explaining ? 'Querying Groq Agent...' : 'Explain Sourcing Strategy'}
+                    {explaining ? 'Analyzing Sourcing Strategy...' : 'Explain Sourcing Strategy'}
                   </button>
                 </div>
 
-                {/* AI Explanation Box (Groq gpt-oss-120b) */}
+                {/* AI Explanation Box */}
                 {aiExplanation && (
                   <div className="mt-4 p-4 rounded-xl bg-gradient-to-r from-indigo-500/10 via-purple-500/10 to-cyan-500/10 border border-indigo-500/30 text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
                     <div className="flex items-center gap-2 font-semibold text-indigo-600 dark:text-indigo-400 mb-1">
                       <Sparkles className="w-3.5 h-3.5" />
-                      Groq AI Explanation Agent (openai/gpt-oss-120b)
+                      AI Strategic Sourcing Intelligence
                     </div>
                     <p>{aiExplanation}</p>
                   </div>
@@ -264,7 +264,7 @@ export const ComponentIntelligenceView: React.FC<ComponentIntelligenceViewProps>
                       {componentDetail.sourcing_strategy?.primary_supplier || 'Unassigned'}
                     </div>
                     <div className="text-[10px] text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1">
-                      <CheckCircle2 className="w-3 h-3" /> 80% Baseline Allocation
+                      <CheckCircle2 className="w-3 h-3" /> {componentDetail.sourcing_strategy?.primary_allocation_pct ?? 70}% Baseline Allocation
                     </div>
                   </div>
 
@@ -274,7 +274,7 @@ export const ComponentIntelligenceView: React.FC<ComponentIntelligenceViewProps>
                       {componentDetail.sourcing_strategy?.backup_supplier || 'Secondary Provider'}
                     </div>
                     <div className="text-[10px] text-cyan-600 dark:text-cyan-400 mt-1 flex items-center gap-1">
-                      <Layers className="w-3 h-3" /> 20% Resilience Buffer
+                      <Layers className="w-3 h-3" /> {componentDetail.sourcing_strategy?.backup_allocation_pct ?? 30}% Resilience Buffer
                     </div>
                   </div>
 

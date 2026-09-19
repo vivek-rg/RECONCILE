@@ -116,7 +116,7 @@ export const GovernanceView: React.FC<GovernanceViewProps> = ({
 
                     <div className="mt-2.5 flex items-center justify-between text-xs font-mono">
                       <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-                        +${rec.estimated_savings.toLocaleString()}
+                        +₹{rec.estimated_savings.toLocaleString()}
                       </span>
                       <span className="text-slate-500 dark:text-slate-400">
                         {rec.risk_score_delta.toFixed(1)} pts risk
@@ -272,7 +272,7 @@ export const GovernanceView: React.FC<GovernanceViewProps> = ({
                 <div className="pt-2 border-t border-slate-200 dark:border-slate-800/80 flex items-center justify-between text-[11px] font-mono text-slate-700 dark:text-slate-300">
                   <span>Threshold:</span>
                   <span className="font-bold text-slate-900 dark:text-white">
-                    {p.threshold_unit === 'USD' ? `$${p.threshold_value.toLocaleString()}` : `${p.threshold_value} ${p.threshold_unit}`}
+                    {p.threshold_unit === 'USD' || p.threshold_unit === 'INR' ? `₹${p.threshold_value.toLocaleString()}` : `${p.threshold_value} ${p.threshold_unit}`}
                   </span>
                 </div>
               </div>

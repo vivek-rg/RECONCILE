@@ -155,7 +155,7 @@ export const NegotiationCenterView: React.FC<NegotiationCenterViewProps> = ({ in
             <h1 className="text-2xl font-bold tracking-tight">Autonomous Commercial Negotiation Center</h1>
             <p className="text-slate-300 text-sm mt-1 max-w-2xl">
               Buyer Agent and Seller Agent exchange deterministic counteroffers governed by enterprise pricing boundaries.
-              Natural-language messaging is drafted by Groq (gpt-oss-120b) with human-in-the-loop review.
+              Commercial messaging is drafted with AI-assisted intelligence and human-in-the-loop review.
             </p>
           </div>
 

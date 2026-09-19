@@ -62,24 +62,24 @@ export const AiGovernanceView: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4 border-b border-neutral-800">
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
-              <ShieldAlert className="w-7 h-7 text-purple-400" />
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5">
+              <ShieldAlert className="w-7 h-7 text-purple-600 dark:text-purple-400" />
               AI Governance & Agent Permissions
             </h1>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-500/10 text-purple-400 border border-purple-500/20">
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
               POLICY-ENFORCED SANDBOX
             </span>
           </div>
-          <p className="text-sm text-neutral-400 mt-1">
+          <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
             Agents have strict zero-trust database boundaries. Autonomous action execution is governed by explicit deterministic policy thresholds.
           </p>
         </div>
         <button
           onClick={loadRegistry}
-          className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-neutral-900 border border-neutral-800 text-neutral-300 hover:text-white hover:bg-neutral-800 text-xs font-medium transition"
+          className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium transition shadow-sm"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           Refresh Fleet
@@ -87,9 +87,9 @@ export const AiGovernanceView: React.FC = () => {
       </div>
 
       {error && (
-        <div className="p-4 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs text-rose-300 flex items-center justify-between">
+        <div className="p-4 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 rounded-xl text-xs text-rose-800 dark:text-rose-300 flex items-center justify-between">
           <div>
-            <div className="font-semibold text-rose-200">Error loading fleet</div>
+            <div className="font-semibold text-rose-900 dark:text-rose-200">Error loading fleet</div>
             <p>{error}</p>
           </div>
           <button
@@ -114,27 +114,27 @@ export const AiGovernanceView: React.FC = () => {
               }}
               className={`p-5 rounded-2xl border transition cursor-pointer space-y-3 ${
                 isSelected
-                  ? 'bg-neutral-900/90 border-purple-500 shadow-lg shadow-purple-950/20'
-                  : 'bg-neutral-900/50 border-neutral-800 hover:border-neutral-700'
+                  ? 'bg-purple-50/60 dark:bg-slate-900/90 border-purple-500 shadow-md dark:shadow-lg dark:shadow-purple-950/20'
+                  : 'bg-white dark:bg-slate-900/50 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 shadow-sm'
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="p-2 rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20">
+                <span className="p-2 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
                   <Bot className="w-5 h-5" />
                 </span>
-                <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-neutral-800 text-purple-300">
+                <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-slate-100 dark:bg-slate-800 text-purple-700 dark:text-purple-300">
                   {agent.governance_tier}
                 </span>
               </div>
               <div>
-                <h3 className="text-base font-bold text-white">{agent.agent_name}</h3>
-                <p className="text-xs text-neutral-400 mt-1 line-clamp-2 leading-relaxed">
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">{agent.agent_name}</h3>
+                <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 line-clamp-2 leading-relaxed">
                   {agent.purpose}
                 </p>
               </div>
-              <div className="pt-2 border-t border-neutral-800 flex items-center justify-between text-xs text-neutral-500 font-mono">
+              <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 font-mono">
                 <span>Calls: {agent.telemetry?.tool_calls_count || 0}</span>
-                <span className="text-emerald-400">Violations: {agent.telemetry?.policy_violations_prevented || 0}</span>
+                <span className="text-emerald-600 dark:text-emerald-400">Violations: {agent.telemetry?.policy_violations_prevented || 0}</span>
               </div>
             </div>
           );
@@ -146,25 +146,25 @@ export const AiGovernanceView: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Left: Action Permission Matrix Checker */}
           <div className="lg:col-span-6 space-y-6">
-            <div className="p-6 rounded-2xl bg-neutral-900/70 border border-neutral-800 space-y-4">
+            <div className="p-6 rounded-2xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 space-y-4 shadow-sm">
               <div className="flex items-center justify-between">
-                <h3 className="text-base font-bold text-white flex items-center gap-2">
-                  <Sliders className="w-5 h-5 text-purple-400" />
+                <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Sliders className="w-5 h-5 text-purple-600 dark:text-purple-400" />
                   Agent Permission Gate
                 </h3>
-                <span className="text-xs text-neutral-500">Live Boundary Test</span>
+                <span className="text-xs text-slate-500">Live Boundary Test</span>
               </div>
-              <p className="text-xs text-neutral-400">
-                Test whether an action attempted by <strong className="text-neutral-200">{activeAgent.agent_name}</strong> will execute autonomously, require executive human sign-off, or be blocked at the security perimeter.
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                Test whether an action attempted by <strong className="text-slate-900 dark:text-slate-200">{activeAgent.agent_name}</strong> will execute autonomously, require executive human sign-off, or be blocked at the security perimeter.
               </p>
 
               <div className="space-y-3 pt-2">
                 <div>
-                  <label className="text-xs text-neutral-400">Select Action to Test</label>
+                  <label className="text-xs text-slate-600 dark:text-slate-400">Select Action to Test</label>
                   <select
                     value={testActionName}
                     onChange={(e) => setTestActionName(e.target.value)}
-                    className="w-full mt-1 px-3.5 py-2 rounded-xl bg-neutral-950 border border-neutral-700 text-sm text-white focus:outline-none focus:border-purple-500"
+                    className="w-full mt-1 px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-purple-500 shadow-sm"
                   >
                     {Object.keys(activeAgent.action_matrix || {}).map((act) => (
                       <option key={act} value={act}>
@@ -189,10 +189,10 @@ export const AiGovernanceView: React.FC = () => {
                 <div
                   className={`p-4 rounded-xl border mt-4 space-y-2 ${
                     checkResult.classification === 'AUTONOMOUS'
-                      ? 'bg-emerald-950/20 border-emerald-500/40 text-emerald-300'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/20 border-emerald-300 dark:border-emerald-500/40 text-emerald-800 dark:text-emerald-300'
                       : checkResult.classification === 'REQUIRES_APPROVAL'
-                      ? 'bg-amber-950/20 border-amber-500/40 text-amber-300'
-                      : 'bg-rose-950/20 border-rose-500/40 text-rose-300'
+                      ? 'bg-amber-50 dark:bg-amber-950/20 border-amber-300 dark:border-amber-500/40 text-amber-800 dark:text-amber-300'
+                      : 'bg-rose-50 dark:bg-rose-950/20 border-rose-300 dark:border-rose-500/40 text-rose-800 dark:text-rose-300'
                   }`}
                 >
                   <div className="flex items-center justify-between">
@@ -200,11 +200,11 @@ export const AiGovernanceView: React.FC = () => {
                       CLASSIFICATION: {checkResult.classification}
                     </span>
                     {checkResult.classification === 'AUTONOMOUS' ? (
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                     ) : checkResult.classification === 'REQUIRES_APPROVAL' ? (
-                      <AlertTriangle className="w-4 h-4 text-amber-400" />
+                      <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                     ) : (
-                      <XCircle className="w-4 h-4 text-rose-400" />
+                      <XCircle className="w-4 h-4 text-rose-600 dark:text-rose-400" />
                     )}
                   </div>
                   <p className="text-xs leading-relaxed">{checkResult.rationale}</p>
@@ -213,22 +213,22 @@ export const AiGovernanceView: React.FC = () => {
             </div>
 
             {/* Action Classification Legend */}
-            <div className="p-5 rounded-2xl bg-neutral-900/50 border border-neutral-800 space-y-3">
-              <h4 className="text-xs font-bold text-neutral-300 uppercase tracking-wider">
+            <div className="p-5 rounded-2xl bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 space-y-3 shadow-sm">
+              <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
                 Enterprise Classification Standard
               </h4>
               <div className="grid grid-cols-3 gap-2 text-xs">
-                <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-300">
+                <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-300">
                   <div className="font-bold">AUTONOMOUS</div>
-                  <p className="text-[11px] text-emerald-400/80 mt-0.5">Executes without delay within policy envelope.</p>
+                  <p className="text-[11px] text-emerald-600/80 dark:text-emerald-400/80 mt-0.5">Executes without delay within policy envelope.</p>
                 </div>
-                <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-300">
+                <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-300">
                   <div className="font-bold">REQUIRES APPROVAL</div>
-                  <p className="text-[11px] text-amber-400/80 mt-0.5">Dispatches human approval request before PO.</p>
+                  <p className="text-[11px] text-amber-600/80 dark:text-amber-400/80 mt-0.5">Dispatches human approval request before PO.</p>
                 </div>
-                <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-300">
+                <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-700 dark:text-rose-300">
                   <div className="font-bold">BLOCKED</div>
-                  <p className="text-[11px] text-rose-400/80 mt-0.5">Zero permission. Strict tenant and role isolation.</p>
+                  <p className="text-[11px] text-rose-600/80 dark:text-rose-400/80 mt-0.5">Zero permission. Strict tenant and role isolation.</p>
                 </div>
               </div>
             </div>
@@ -236,47 +236,47 @@ export const AiGovernanceView: React.FC = () => {
 
           {/* Right: Allowed Tools vs Blocked Operations */}
           <div className="lg:col-span-6 space-y-6">
-            <div className="p-6 rounded-2xl bg-neutral-900/70 border border-neutral-800 space-y-4">
+            <div className="p-6 rounded-2xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 space-y-4 shadow-sm">
               <div className="flex items-center justify-between">
-                <h3 className="text-base font-bold text-white flex items-center gap-2">
-                  <Terminal className="w-5 h-5 text-emerald-400" />
+                <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Terminal className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
                   Authorized Toolset ({activeAgent.allowed_tools?.length || 0})
                 </h3>
-                <span className="text-xs text-neutral-500 font-mono">Whitelisted Only</span>
+                <span className="text-xs text-slate-500 font-mono">Whitelisted Only</span>
               </div>
 
               <div className="space-y-1.5">
                 {(activeAgent.allowed_tools || []).map((t, idx) => (
                   <div
                     key={idx}
-                    className="p-2.5 rounded-xl bg-neutral-950 border border-neutral-800 flex items-center justify-between text-xs font-mono"
+                    className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs font-mono"
                   >
-                    <span className="text-emerald-400 flex items-center gap-2">
+                    <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       {t}
                     </span>
-                    <span className="text-[10px] text-neutral-500 uppercase">Authorized</span>
+                    <span className="text-[10px] text-slate-500 uppercase">Authorized</span>
                   </div>
                 ))}
               </div>
             </div>
 
-            <div className="p-6 rounded-2xl bg-neutral-900/70 border border-neutral-800 space-y-4">
+            <div className="p-6 rounded-2xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 space-y-4 shadow-sm">
               <div className="flex items-center justify-between">
-                <h3 className="text-base font-bold text-white flex items-center gap-2">
-                  <Lock className="w-5 h-5 text-rose-400" />
+                <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Lock className="w-5 h-5 text-rose-600 dark:text-rose-400" />
                   Prohibited Operations ({activeAgent.blocked_operations?.length || 0})
                 </h3>
-                <span className="text-xs text-rose-400 font-mono">Security Barrier</span>
+                <span className="text-xs text-rose-600 dark:text-rose-400 font-mono">Security Barrier</span>
               </div>
 
               <div className="space-y-1.5">
                 {(activeAgent.blocked_operations || []).map((b, idx) => (
                   <div
                     key={idx}
-                    className="p-2.5 rounded-xl bg-neutral-950 border border-neutral-800 flex items-center justify-between text-xs font-mono"
+                    className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs font-mono"
                   >
-                    <span className="text-rose-400 flex items-center gap-2">
+                    <span className="text-rose-600 dark:text-rose-400 flex items-center gap-2">
                       <XCircle className="w-3.5 h-3.5" />
                       {b}
                     </span>

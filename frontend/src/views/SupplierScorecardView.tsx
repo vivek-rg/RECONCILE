@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../api/client';
+import { formatPercentageValue } from '../utils/format';
 import {
   SupplierScorecard,
   PriorityWeights,
@@ -363,7 +364,7 @@ export const SupplierScorecardView: React.FC<SupplierScorecardViewProps> = ({ or
                           <div className="text-xs text-slate-400 mt-1 flex items-center gap-3">
                             <span>📍 {s.location}</span>
                             <span>📦 {s.category}</span>
-                            <span>🏛️ Fin. Stability: {(s.financial_stability_score * 100).toFixed(0)}%</span>
+                            <span>🏛️ Fin. Stability: {s.financial_stability_score != null ? formatPercentageValue(s.financial_stability_score, 0) : '—'}</span>
                           </div>
                         </div>
                       </div>
@@ -373,12 +374,12 @@ export const SupplierScorecardView: React.FC<SupplierScorecardViewProps> = ({ or
                         <div>
                           <div className="text-[10px] uppercase text-slate-500 font-mono">OTIF Rate</div>
                           <div className="text-sm font-bold text-white font-mono mt-0.5">
-                            {s.current_metrics?.otif_rate_percent?.toFixed(1) ?? '95.0'}%
+                            {s.current_metrics?.otif_rate_percent != null ? `${s.current_metrics.otif_rate_percent.toFixed(1)}%` : '—'}
                           </div>
                           <div className="w-16 bg-slate-800 h-1 rounded-full mt-1 overflow-hidden">
                             <div
                               className="bg-emerald-500 h-full rounded-full"
-                              style={{ width: `${s.current_metrics?.otif_rate_percent ?? 95}%` }}
+                              style={{ width: `${s.current_metrics?.otif_rate_percent ?? 0}%` }}
                             />
                           </div>
                         </div>
@@ -386,7 +387,7 @@ export const SupplierScorecardView: React.FC<SupplierScorecardViewProps> = ({ or
                         <div>
                           <div className="text-[10px] uppercase text-slate-500 font-mono">Quality Rejection</div>
                           <div className="text-sm font-bold text-white font-mono mt-0.5">
-                            {s.current_metrics?.quality_rejection_rate_percent?.toFixed(2) ?? '0.50'}%
+                            {s.current_metrics?.quality_rejection_rate_percent != null ? `${s.current_metrics.quality_rejection_rate_percent.toFixed(2)}%` : '—'}
                           </div>
                           <div className="text-[10px] text-slate-500 mt-0.5">Defect tolerance &lt;1%</div>
                         </div>
@@ -394,7 +395,7 @@ export const SupplierScorecardView: React.FC<SupplierScorecardViewProps> = ({ or
                         <div>
                           <div className="text-[10px] uppercase text-slate-500 font-mono">Avg Delay Days</div>
                           <div className="text-sm font-bold text-white font-mono mt-0.5">
-                            {s.current_metrics?.avg_delay_days?.toFixed(1) ?? '0.0'} d
+                            {s.current_metrics?.avg_delay_days != null ? `${s.current_metrics.avg_delay_days.toFixed(1)} d` : '—'}
                           </div>
                           <div className="text-[10px] text-slate-500 mt-0.5">Over last 90 days</div>
                         </div>
@@ -402,7 +403,7 @@ export const SupplierScorecardView: React.FC<SupplierScorecardViewProps> = ({ or
                         <div>
                           <div className="text-[10px] uppercase text-slate-500 font-mono">Response Time</div>
                           <div className="text-sm font-bold text-white font-mono mt-0.5">
-                            {s.current_metrics?.response_time_hours?.toFixed(0) ?? '4'} hrs
+                            {s.current_metrics?.response_time_hours != null ? `${s.current_metrics.response_time_hours.toFixed(0)} hrs` : '—'}
                           </div>
                           <div className="text-[10px] text-slate-500 mt-0.5">RFQ responsiveness</div>
                         </div>

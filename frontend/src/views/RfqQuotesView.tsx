@@ -115,7 +115,7 @@ export const RfqQuotesView: React.FC<RfqQuotesViewProps> = ({
             <h1 className="text-2xl font-bold tracking-tight">Quotations & Sourcing Optimization</h1>
             <p className="text-slate-300 text-sm mt-1 max-w-2xl">
               Inspect normalized quotations generated autonomously by authorized Seller Agents. Run deterministic
-              Google OR-Tools MILP to calculate the cost-optimal multi-supplier allocation under capacity constraints.
+              constrained optimization to calculate the cost-optimal multi-supplier allocation under capacity constraints.
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -125,7 +125,7 @@ export const RfqQuotesView: React.FC<RfqQuotesViewProps> = ({
               className="px-4 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-semibold rounded-xl text-sm shadow-lg shadow-emerald-500/25 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
             >
               <Calculator className={`w-4 h-4 ${optimizing ? 'animate-spin' : ''}`} />
-              {optimizing ? 'Solving MILP...' : 'Compare & Optimize (OR-Tools)'}
+              {optimizing ? 'Calculating Allocation...' : 'Compare & Optimize'}
             </button>
           </div>
         </div>
@@ -225,7 +225,7 @@ export const RfqQuotesView: React.FC<RfqQuotesViewProps> = ({
                       </div>
                       <div>
                         <h3 className="font-bold text-sm text-slate-900 dark:text-white">
-                          OR-Tools MILP Optimal Allocation
+                          Optimal Multi-Supplier Allocation
                         </h3>
                         <p className="text-xs text-slate-400 font-mono">
                           Status: <span className="text-emerald-400 font-bold uppercase">{optimization.optimization_status}</span>

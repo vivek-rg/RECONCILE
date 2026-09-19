@@ -80,9 +80,9 @@ export const RecommendationsView: React.FC<RecommendationsViewProps> = ({
   };
 
   const formatSavings = (val?: number) => {
-    if (val === undefined || val === null) return '$0.00';
-    if (val >= 0) return `+$${val.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-    return `-$${Math.abs(val).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    if (val === undefined || val === null) return '₹0.00';
+    if (val >= 0) return `+₹${val.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    return `-₹${Math.abs(val).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   };
 
   const formatServiceLevel = (val?: number) => {
@@ -99,7 +99,7 @@ export const RecommendationsView: React.FC<RecommendationsViewProps> = ({
             Autonomous Recommendations & Explainable Intel
           </h1>
           <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-            Transparent, 8-point grounded reasoning synthesized by multi-agent consensus and OR-Tools solvers.
+            Transparent, multi-criteria grounded reasoning synthesized by policy-governed optimization models.
           </p>
         </div>
 
@@ -253,7 +253,7 @@ export const RecommendationsView: React.FC<RecommendationsViewProps> = ({
                   <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800/80">
                     <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400 uppercase">Model Confidence</div>
                     <div className="text-sm font-bold text-slate-900 dark:text-white font-mono mt-0.5">
-                      {active.confidence_score ? `${(active.confidence_score * 100).toFixed(0)}%` : '92%'}
+                      {active.confidence_score ? `${(active.confidence_score * 100).toFixed(0)}%` : '—'}
                     </div>
                   </div>
                 </div>
@@ -323,11 +323,11 @@ export const RecommendationsView: React.FC<RecommendationsViewProps> = ({
                               </div>
                               <div className="flex justify-between">
                                 <span className="text-slate-500">Risk Score:</span>
-                                <span className="text-cyan-700 dark:text-cyan-400 font-semibold">{alt.risk_score?.toFixed(1) || '35.0'}</span>
+                                <span className="text-cyan-700 dark:text-cyan-400 font-semibold">{alt.risk_score != null ? alt.risk_score.toFixed(1) : '—'}</span>
                               </div>
                               <div className="flex justify-between">
                                 <span className="text-slate-500">Avg Lead Time:</span>
-                                <span className="text-slate-700 dark:text-slate-300 font-semibold">{alt.lead_time_days || 14} days</span>
+                                <span className="text-slate-700 dark:text-slate-300 font-semibold">{alt.lead_time_days != null ? `${alt.lead_time_days} days` : '—'}</span>
                               </div>
                             </div>
                           </div>

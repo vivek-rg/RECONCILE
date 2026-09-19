@@ -51,6 +51,7 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
   const [priceIncreasePct, setPriceIncreasePct] = useState(25);
   const [disruptionDays, setDisruptionDays] = useState(30);
   const [demandSurgePct, setDemandSurgePct] = useState(45);
+  const [maxAllowedSharePct, setMaxAllowedSharePct] = useState(65);
   const [targetSupplierId, setTargetSupplierId] = useState('SUP-001');
 
   const [costWeight, setCostWeight] = useState(0.40);
@@ -105,9 +106,9 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
         params = {
           ...params,
           supplier_id: targetSupplierId,
-          max_allowed_share_pct: 65.0,
+          max_allowed_share_pct: maxAllowedSharePct,
         };
-        title = `Concentration De-Risking: Reallocating ${targetSupplierId} (>65% single-source cap)`;
+        title = `Concentration De-Risking: Reallocating ${targetSupplierId} (≤${maxAllowedSharePct}% single-source cap)`;
       }
 
       const rec = await api.generateRecommendation(selectedScenario, params, title);
@@ -213,7 +214,7 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
           Scenario Simulator UI & Real-Time Dynamic Visualization
         </h1>
         <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-          Explore supply chain disruption vectors with interactive parameter sliders, multi-objective trade-off radars, and live OR-Tools MILP solver traces.
+          Explore supply chain disruption vectors with interactive parameter sliders, multi-objective trade-off radars, and real-time optimization simulation traces.
         </p>
       </div>
 
@@ -268,7 +269,7 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
             <span>Interactive Disruption & Objective Calibration</span>
           </div>
           <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
-            OR-Tools Engine • CBC / SCIP Solver
+            Digital Twin Optimization Engine
           </span>
         </div>
 
@@ -362,11 +363,20 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
             {selectedScenario === 'CONCENTRATION' && (
               <>
                 <div className="flex justify-between text-slate-700 dark:text-slate-300">
-                  <span>Current Exposure</span>
-                  <span className="font-mono text-indigo-600 dark:text-indigo-400 font-bold">82.0%</span>
+                  <span>Single-Source Policy Cap</span>
+                  <span className="font-mono text-cyan-600 dark:text-cyan-400 font-bold">&le;{maxAllowedSharePct}%</span>
                 </div>
-                <div className="p-2 rounded bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-700 dark:text-slate-300">
-                  Enforces strict <span className="text-cyan-600 dark:text-cyan-400 font-bold">&le;65.0%</span> single-source maximum cap.
+                <input
+                  type="range"
+                  min="40"
+                  max="80"
+                  step="5"
+                  value={maxAllowedSharePct}
+                  onChange={(e) => setMaxAllowedSharePct(Number(e.target.value))}
+                  className="w-full accent-cyan-500 bg-slate-200 dark:bg-slate-800 rounded-lg h-2"
+                />
+                <div className="text-[11px] text-slate-500">
+                  Enforces strict maximum single-source volume ceiling.
                 </div>
               </>
             )}
@@ -406,7 +416,7 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
               className="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-cyan-500/25 transition-all disabled:opacity-50"
             >
               <Sparkles className={`w-4 h-4 ${isRunning ? 'animate-spin' : ''}`} />
-              <span>{isRunning ? 'Optimizing Solver...' : 'Run MILP Optimization'}</span>
+              <span>{isRunning ? 'Running Optimization Engine...' : 'Run Optimization Simulation'}</span>
               {!isRunning && <ArrowRight className="w-4 h-4" />}
             </button>
             {errorMsg && <div className="text-[11px] text-rose-500 mt-1.5 truncate">{errorMsg}</div>}
@@ -425,7 +435,7 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
               <span className="text-xs font-bold text-slate-900 dark:text-white">{lastGenerated.title}</span>
             </div>
             <div className="text-xs text-slate-600 dark:text-slate-300 mt-1 flex items-center gap-4 font-mono">
-              <span>Savings: <strong className="text-emerald-600 dark:text-emerald-400">+${lastGenerated.estimated_savings.toLocaleString()}</strong></span>
+              <span>Savings: <strong className="text-emerald-600 dark:text-emerald-400">+₹{lastGenerated.estimated_savings.toLocaleString()}</strong></span>
               <span>Risk Delta: <strong className="text-cyan-600 dark:text-cyan-400">{lastGenerated.risk_score_delta.toFixed(1)} pts</strong></span>
               <span>Confidence: <strong className="text-indigo-600 dark:text-indigo-300">{(lastGenerated.confidence_score * 100).toFixed(0)}%</strong></span>
             </div>
@@ -483,7 +493,7 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
         {activeTab === 'allocation' && (
           <div className="space-y-3">
             <div className="text-xs text-slate-600 dark:text-slate-400">
-              Comparison between <span className="text-slate-900 dark:text-slate-200 font-semibold">Baseline Allocation</span> vs <span className="text-cyan-600 dark:text-cyan-400 font-semibold">OR-Tools Re-Optimized Allocation</span> across suppliers.
+              Comparison between <span className="text-slate-900 dark:text-slate-200 font-semibold">Baseline Allocation</span> vs <span className="text-cyan-600 dark:text-cyan-400 font-semibold">Optimized Allocation</span> across suppliers.
             </div>
             <div className="h-72 w-full pt-2">
               <ResponsiveContainer width="100%" height="100%">
@@ -494,7 +504,7 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
                   <Tooltip contentStyle={tooltipStyle} />
                   <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }} />
                   <Bar dataKey="Baseline" fill={isDark ? '#64748b' : '#94a3b8'} radius={[4, 4, 0, 0]} name="Baseline Allocation %" />
-                  <Bar dataKey="Optimized" fill="#06b6d4" radius={[4, 4, 0, 0]} name="OR-Tools Optimized %" />
+                  <Bar dataKey="Optimized" fill="#06b6d4" radius={[4, 4, 0, 0]} name="Optimized Allocation %" />
                 </BarChart>
               </ResponsiveContainer>
             </div>

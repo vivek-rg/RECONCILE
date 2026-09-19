@@ -73,7 +73,7 @@ export const OperationsCenterView: React.FC = () => {
             </span>
           </div>
           <p className="text-sm text-neutral-400 mt-1">
-            Zero synthetic metrics. Direct telemetry for PostgreSQL round-trip latency, Groq cluster availability, domain event outbox, and enterprise ERP adapters.
+            Direct telemetry for PostgreSQL round-trip latency, AI inference cluster availability, domain event outbox, and enterprise ERP adapters.
           </p>
         </div>
         <button
@@ -130,7 +130,7 @@ export const OperationsCenterView: React.FC = () => {
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-neutral-400 uppercase tracking-wider flex items-center gap-1.5">
               <Cpu className="w-4 h-4 text-purple-400" />
-              Groq Cloud Cluster
+              AI Inference Cluster
             </span>
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
           </div>

@@ -233,7 +233,7 @@ export const AgentActivityView: React.FC = () => {
                       ✓ Evaluated monthly capacity & lead times
                     </div>
                     <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-semibold">
-                      ✓ Solved MILP minimum-cost allocation with OR-Tools
+                      ✓ Solved constrained minimum-cost multi-supplier allocation
                     </div>
                     <div className="flex items-center gap-2 text-cyan-600 dark:text-cyan-400 font-semibold">
                       → Emitted immutable audit event
