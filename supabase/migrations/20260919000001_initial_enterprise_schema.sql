@@ -274,7 +274,8 @@ CREATE TABLE IF NOT EXISTS approval_requests (
     reviewed_by UUID REFERENCES users(id) ON DELETE SET NULL,
     comments TEXT,
     reviewed_at TIMESTAMPTZ,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_approvals_org ON approval_requests(org_id);
 CREATE INDEX IF NOT EXISTS idx_approvals_status ON approval_requests(status);
