@@ -1,0 +1,563 @@
+"""SQLAlchemy Enterprise Models for RECONCILE.
+
+Maps directly to the Supabase PostgreSQL enterprise schema:
+- Organization (Multi-tenant: Buyer vs Seller)
+- User / Profile
+- Component (Mobile hardware: Display, RAM, Camera, Battery, Processor)
+- SupplierProfile & SupplierCatalog
+- SupplierPriority (Derived priority rankings)
+- RFQ & RFQRecipient
+- Quotation
+- Negotiation & NegotiationMessage (Agent-to-Agent protocol)
+- PurchaseOrder (Enterprise POs)
+- ApprovalPolicy & ApprovalRequest
+- AuditEvent (Immutable governance trail)
+- AgentRun & AgentToolCall (Agent transparency)
+- Notification
+"""
+
+import uuid
+from typing import List, Optional, Dict, Any
+from datetime import datetime, timezone
+from sqlalchemy import (
+    String,
+    Float,
+    Integer,
+    Boolean,
+    ForeignKey,
+    DateTime,
+    Numeric,
+    Text,
+)
+from sqlalchemy.dialects.postgresql import UUID, JSONB
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db.base import Base, UUIDMixin, TimestampMixin
+
+
+class Organization(Base, UUIDMixin, TimestampMixin):
+    """Tenant organization: either Buyer or Seller."""
+    __tablename__ = "organizations"
+
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    type: Mapped[str] = mapped_column(String(50), nullable=False)  # 'buyer' | 'seller'
+    industry: Mapped[str] = mapped_column(String(100), default="Electronics & Mobile Hardware")
+    slug: Mapped[str] = mapped_column(String(100), unique=True, nullable=False, index=True)
+    settings_json: Mapped[Dict[str, Any]] = mapped_column(JSONB, default=dict)
+
+    # Relationships
+    users: Mapped[List["EnterpriseUser"]] = relationship("EnterpriseUser", back_populates="organization")
+
+
+class EnterpriseUser(Base, UUIDMixin, TimestampMixin):
+    """User profile belonging to an organization."""
+    __tablename__ = "users"
+    __table_args__ = {"extend_existing": True}
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
+    hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
+    full_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    role: Mapped[str] = mapped_column(String(50), default="procurement_manager", nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    department: Mapped[str] = mapped_column(String(100), default="Supply Chain Operations")
+
+    organization: Mapped["Organization"] = relationship("Organization", back_populates="users")
+
+
+class Component(Base, UUIDMixin, TimestampMixin):
+    """Component master (RAM, Display, Camera, Battery, Processor)."""
+    __tablename__ = "components"
+
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    category: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    sku: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
+    unit_of_measure: Mapped[str] = mapped_column(String(50), default="units")
+    target_unit_price: Mapped[float] = mapped_column(Float, nullable=False)
+    monthly_demand: Mapped[float] = mapped_column(Float, default=100000.0)
+    criticality: Mapped[str] = mapped_column(String(50), default="high")
+    safety_stock_units: Mapped[float] = mapped_column(Float, default=15000.0)
+    reorder_point_units: Mapped[float] = mapped_column(Float, default=25000.0)
+    target_lead_time_days: Mapped[int] = mapped_column(Integer, default=7)
+    on_hand_inventory: Mapped[float] = mapped_column(Float, default=32000.0)
+    reserved_inventory: Mapped[float] = mapped_column(Float, default=8000.0)
+    incoming_inventory: Mapped[float] = mapped_column(Float, default=15000.0)
+    max_acceptable_price: Mapped[float] = mapped_column(Float, default=950.0)
+    max_acceptable_lead_time: Mapped[int] = mapped_column(Integer, default=14)
+    specifications_json: Mapped[Dict[str, Any]] = mapped_column(JSONB, default=dict)
+
+
+class SupplierProfile(Base, UUIDMixin, TimestampMixin):
+    """Supplier directory entry with commercial reliability ratings."""
+    __tablename__ = "supplier_profiles"
+
+    seller_org_id: Mapped[Optional[str]] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    name: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    category: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    location: Mapped[str] = mapped_column(String(255), nullable=False)
+    lat: Mapped[float] = mapped_column(Float, nullable=False)
+    lng: Mapped[float] = mapped_column(Float, nullable=False)
+    tier: Mapped[str] = mapped_column(String(50), default="Tier-1")
+    reliability_score: Mapped[float] = mapped_column(Float, default=0.95)
+    quality_rating: Mapped[float] = mapped_column(Float, default=94.0)
+    financial_stability_score: Mapped[float] = mapped_column(Float, default=90.0)
+    status: Mapped[str] = mapped_column(String(50), default="active")
+    data_provenance: Mapped[str] = mapped_column(String(50), default="seeded_demo")
+
+
+class SupplierCatalogItem(Base, UUIDMixin, TimestampMixin):
+    """Supplier product catalog offering with pricing and private cost limits."""
+    __tablename__ = "supplier_catalog"
+
+    supplier_profile_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("supplier_profiles.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    component_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("components.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    unit_price: Mapped[float] = mapped_column(Float, nullable=False)
+    currency: Mapped[str] = mapped_column(String(10), default="INR")
+    lead_time_days: Mapped[int] = mapped_column(Integer, default=7)
+    min_order_qty: Mapped[float] = mapped_column(Float, default=1000.0)
+    monthly_capacity: Mapped[float] = mapped_column(Float, default=200000.0)
+    logistics_cost_per_unit: Mapped[float] = mapped_column(Float, default=15.0)
+    internal_unit_cost: Mapped[Optional[float]] = mapped_column(Float, nullable=True)  # Private seller cost
+    floor_margin_percent: Mapped[Optional[float]] = mapped_column(Float, default=12.0)
+    payment_terms: Mapped[str] = mapped_column(String(100), default="Net 30")
+    quality_grade: Mapped[str] = mapped_column(String(50), default="Grade A+")
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+SupplierCatalog = SupplierCatalogItem
+
+
+class SupplierPriority(Base, UUIDMixin, TimestampMixin):
+    """Evaluated supplier priority tier based on MCDA deterministic scoring."""
+    __tablename__ = "supplier_priorities"
+
+    buyer_org_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    component_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("components.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    supplier_profile_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("supplier_profiles.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    priority_tier: Mapped[int] = mapped_column(Integer, default=1)  # 1 (Primary), 2 (Secondary), 3 (Tertiary)
+    composite_score: Mapped[float] = mapped_column(Float, nullable=False)
+    price_score: Mapped[float] = mapped_column(Float, nullable=False)
+    lead_time_score: Mapped[float] = mapped_column(Float, nullable=False)
+    reliability_score: Mapped[float] = mapped_column(Float, nullable=False)
+    quality_score: Mapped[float] = mapped_column(Float, nullable=False)
+    switching_cost: Mapped[float] = mapped_column(Float, default=50000.0)
+    is_active_allocation: Mapped[bool] = mapped_column(Boolean, default=False)
+    allocation_percent: Mapped[float] = mapped_column(Float, default=0.0)
+    recommendation_summary: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    last_evaluated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class RFQ(Base, UUIDMixin, TimestampMixin):
+    """Request For Quotation issued by Buyer Agent to Seller Agents."""
+    __tablename__ = "rfqs"
+
+    buyer_org_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    rfq_number: Mapped[str] = mapped_column(String(50), unique=True, nullable=False, index=True)
+    component_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("components.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    target_quantity: Mapped[float] = mapped_column(Float, nullable=False)
+    required_delivery_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    target_price: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    specifications_summary: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(String(50), default="sent")
+    created_by: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
+
+
+class RFQRecipient(Base, UUIDMixin):
+    """Eligible seller organization targeted in an RFQ broadcast."""
+    __tablename__ = "rfq_recipients"
+
+    rfq_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("rfqs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    seller_org_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    supplier_profile_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
+    status: Mapped[str] = mapped_column(String(50), default="sent")
+    responded_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class Quotation(Base, UUIDMixin, TimestampMixin):
+    """Commercial quotation returned by a Seller Agent."""
+    __tablename__ = "quotations"
+
+    rfq_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("rfqs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    seller_org_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    supplier_profile_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("supplier_profiles.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    component_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("components.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    quote_number: Mapped[str] = mapped_column(String(50), unique=True, nullable=False, index=True)
+    unit_price: Mapped[float] = mapped_column(Float, nullable=False)
+    total_price: Mapped[float] = mapped_column(Float, nullable=False)
+    available_quantity: Mapped[float] = mapped_column(Float, nullable=False)
+    lead_time_days: Mapped[int] = mapped_column(Integer, nullable=False)
+    min_order_qty: Mapped[float] = mapped_column(Float, default=1000.0)
+    logistics_cost: Mapped[float] = mapped_column(Float, default=0.0)
+    packaging_cost: Mapped[float] = mapped_column(Float, default=0.0)
+    tax_rate_percent: Mapped[float] = mapped_column(Float, default=18.0)
+    volume_tiers_json: Mapped[List[Dict[str, Any]]] = mapped_column(JSONB, default=list)
+    warranty_months: Mapped[int] = mapped_column(Integer, default=12)
+    delivery_terms: Mapped[str] = mapped_column(String(100), default="FOB Origin")
+    discount_percent: Mapped[float] = mapped_column(Float, default=0.0)
+    version_number: Mapped[int] = mapped_column(Integer, default=1)
+    updated_by_user_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
+    payment_terms: Mapped[str] = mapped_column(String(100), default="Net 30")
+    validity_days: Mapped[int] = mapped_column(Integer, default=30)
+    quality_compliance_cert: Mapped[Optional[str]] = mapped_column(String(100), default="ISO-9001 / RoHS")
+    status: Mapped[str] = mapped_column(String(50), default="submitted")
+    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    breakdown_json: Mapped[Dict[str, Any]] = mapped_column(JSONB, default=dict)
+
+
+class Negotiation(Base, UUIDMixin, TimestampMixin):
+    """Autonomous commercial negotiation protocol between Buyer & Seller Agents."""
+    __tablename__ = "negotiations"
+
+    rfq_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("rfqs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    quotation_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("quotations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    buyer_org_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    seller_org_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    status: Mapped[str] = mapped_column(String(50), default="active")  # 'active' | 'agreed' | 'rejected'
+    max_rounds: Mapped[int] = mapped_column(Integer, default=4)
+    current_round: Mapped[int] = mapped_column(Integer, default=1)
+    target_unit_price: Mapped[float] = mapped_column(Float, nullable=False)
+    initial_quoted_price: Mapped[float] = mapped_column(Float, nullable=False)
+    current_offered_price: Mapped[float] = mapped_column(Float, nullable=False)
+    agreed_unit_price: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    agreed_lead_time: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    buyer_policy_limits: Mapped[Dict[str, Any]] = mapped_column(JSONB, default=dict)
+    seller_policy_limits: Mapped[Dict[str, Any]] = mapped_column(JSONB, default=dict)
+
+
+class NegotiationMessage(Base, UUIDMixin):
+    """Round-by-round exchange in an agent negotiation."""
+    __tablename__ = "negotiation_messages"
+
+    negotiation_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("negotiations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    sender_type: Mapped[str] = mapped_column(String(50), nullable=False)  # 'buyer_agent' | 'seller_agent'
+    round_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    proposed_unit_price: Mapped[float] = mapped_column(Float, nullable=False)
+    proposed_quantity: Mapped[float] = mapped_column(Float, nullable=False)
+    proposed_lead_time: Mapped[int] = mapped_column(Integer, nullable=False)
+    message_text: Mapped[str] = mapped_column(Text, nullable=False)
+    structured_terms: Mapped[Dict[str, Any]] = mapped_column(JSONB, default=dict)
+    is_auto_generated: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class EnterprisePurchaseOrder(Base, UUIDMixin, TimestampMixin):
+    """Legally binding B2B purchase order with governance approval status."""
+    __tablename__ = "enterprise_purchase_orders"
+    __table_args__ = {"extend_existing": True}
+
+    po_number: Mapped[str] = mapped_column(String(50), unique=True, nullable=False, index=True)
+    buyer_org_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    seller_org_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    supplier_profile_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("supplier_profiles.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    rfq_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
+    quotation_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
+    component_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("components.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    quantity: Mapped[float] = mapped_column(Float, nullable=False)
+    unit_price: Mapped[float] = mapped_column(Float, nullable=False)
+    total_amount: Mapped[float] = mapped_column(Float, nullable=False)
+    currency: Mapped[str] = mapped_column(String(10), default="INR")
+    lead_time_days: Mapped[int] = mapped_column(Integer, nullable=False)
+    delivery_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    status: Mapped[str] = mapped_column(String(50), default="pending_approval")
+    approval_status: Mapped[str] = mapped_column(String(50), default="pending")
+    created_by: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
+    approved_by: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
+
+
+class ApprovalPolicy(Base, UUIDMixin, TimestampMixin):
+    """Configurable governance rule defining financial and risk thresholds."""
+    __tablename__ = "approval_policies"
+
+    org_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    rule_id: Mapped[str] = mapped_column(String(50), nullable=False)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    condition_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    threshold_value: Mapped[float] = mapped_column(Float, nullable=False)
+    action_type: Mapped[str] = mapped_column(String(50), default="requires_approval")
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class ApprovalRequest(Base, UUIDMixin, TimestampMixin):
+    """Action requiring human executive or manager sign-off."""
+    __tablename__ = "approval_requests"
+
+    org_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    purchase_order_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
+    recommendation_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    amount: Mapped[float] = mapped_column(Float, nullable=False)
+    risk_level: Mapped[str] = mapped_column(String(50), default="medium")
+    triggered_rules: Mapped[List[Dict[str, Any]]] = mapped_column(JSONB, default=list)
+    status: Mapped[str] = mapped_column(String(50), default="pending")
+    requested_by: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
+    reviewed_by: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
+    comments: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    reviewed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class AuditEvent(Base, UUIDMixin):
+    """Immutable audit trail for all human, agent, and policy actions."""
+    __tablename__ = "audit_events"
+
+    org_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True, index=True)
+    actor: Mapped[str] = mapped_column(String(255), nullable=False)
+    actor_type: Mapped[str] = mapped_column(String(50), nullable=False)  # 'user' | 'agent' | 'policy_engine'
+    action: Mapped[str] = mapped_column(String(100), nullable=False)
+    entity_type: Mapped[str] = mapped_column(String(100), nullable=False)
+    entity_id: Mapped[str] = mapped_column(String(100), nullable=False)
+    old_values: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSONB, nullable=True)
+    new_values: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSONB, nullable=True)
+    reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    correlation_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class AgentRun(Base, UUIDMixin):
+    """Agent transparency execution log."""
+    __tablename__ = "agent_runs"
+
+    org_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True, index=True)
+    agent_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    task_description: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(50), default="running")
+    steps_json: Mapped[List[Dict[str, Any]]] = mapped_column(JSONB, default=list)
+    result_summary: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    duration_ms: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    correlation_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class Notification(Base, UUIDMixin):
+    """In-app alert notification."""
+    __tablename__ = "notifications"
+
+    org_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    severity: Mapped[str] = mapped_column(String(50), default="info")
+    link_url: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    is_read: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class QuotationVersion(Base, UUIDMixin):
+    """Immutable snapshot of a quotation version for diffing and historical tracking."""
+    __tablename__ = "quotation_versions"
+
+    quotation_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("quotations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    version_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    unit_price: Mapped[float] = mapped_column(Float, nullable=False)
+    total_price: Mapped[float] = mapped_column(Float, nullable=False)
+    landed_unit_cost: Mapped[float] = mapped_column(Float, nullable=False)
+    volume_tiers_json: Mapped[List[Dict[str, Any]]] = mapped_column(JSONB, default=list)
+    logistics_cost: Mapped[float] = mapped_column(Float, default=0.0)
+    packaging_cost: Mapped[float] = mapped_column(Float, default=0.0)
+    tax_rate_percent: Mapped[float] = mapped_column(Float, default=18.0)
+    payment_terms: Mapped[str] = mapped_column(String(100), default="Net 30")
+    delivery_terms: Mapped[str] = mapped_column(String(100), default="FOB Origin")
+    validity_days: Mapped[int] = mapped_column(Integer, default=30)
+    lead_time_days: Mapped[int] = mapped_column(Integer, default=7)
+    min_order_qty: Mapped[float] = mapped_column(Float, default=1000.0)
+    change_reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    changed_by_user_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
+    changed_by_name: Mapped[str] = mapped_column(String(255), default="Seller Rep")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class PriorityWeights(Base, UUIDMixin, TimestampMixin):
+    """Configurable MCDA priority weights per buyer organization."""
+    __tablename__ = "priority_weights"
+
+    org_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), unique=True, nullable=False, index=True
+    )
+    weight_price: Mapped[float] = mapped_column(Float, default=0.30)
+    weight_reliability: Mapped[float] = mapped_column(Float, default=0.25)
+    weight_lead_time: Mapped[float] = mapped_column(Float, default=0.15)
+    weight_capacity: Mapped[float] = mapped_column(Float, default=0.10)
+    weight_quality: Mapped[float] = mapped_column(Float, default=0.10)
+    weight_logistics: Mapped[float] = mapped_column(Float, default=0.05)
+    weight_risk: Mapped[float] = mapped_column(Float, default=0.05)
+    weight_switching_cost: Mapped[float] = mapped_column(Float, default=0.00)
+
+
+class EnterpriseContract(Base, UUIDMixin, TimestampMixin):
+    """Commercial supply contract with volume commitments and validity boundaries."""
+    __tablename__ = "enterprise_contracts"
+
+    contract_number: Mapped[str] = mapped_column(String(100), unique=True, nullable=False, index=True)
+    buyer_org_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    seller_org_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    supplier_profile_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("supplier_profiles.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    component_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("components.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    status: Mapped[str] = mapped_column(String(50), default="active")  # 'draft' | 'active' | 'expiring_soon' | 'expired'
+    start_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    end_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    renewal_date: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    contracted_unit_price: Mapped[float] = mapped_column(Float, nullable=False)
+    volume_commitment: Mapped[float] = mapped_column(Float, nullable=False)
+    fulfilled_volume: Mapped[float] = mapped_column(Float, default=0.0)
+    discount_percent: Mapped[float] = mapped_column(Float, default=0.0)
+    payment_terms: Mapped[str] = mapped_column(String(100), default="Net 30")
+    delivery_terms: Mapped[str] = mapped_column(String(100), default="FOB Origin")
+    early_termination_penalty: Mapped[float] = mapped_column(Float, default=50000.0)
+    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+
+class SupplierOnboardingRequest(Base, UUIDMixin, TimestampMixin):
+    """Self-service supplier onboarding submission and vetting workflow."""
+    __tablename__ = "supplier_onboarding_requests"
+
+    buyer_org_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    seller_org_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
+    company_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    contact_email: Mapped[str] = mapped_column(String(255), nullable=False)
+    category: Mapped[str] = mapped_column(String(100), nullable=False)
+    business_registration_no: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    location: Mapped[str] = mapped_column(String(255), nullable=False)
+    capacity_monthly: Mapped[float] = mapped_column(Float, default=50000.0)
+    moq: Mapped[float] = mapped_column(Float, default=1000.0)
+    lead_time_days: Mapped[int] = mapped_column(Integer, default=10)
+    certifications: Mapped[List[str]] = mapped_column(JSONB, default=list)
+    status: Mapped[str] = mapped_column(String(50), default="under_review")  # 'invited' | 'pending' | 'under_review' | 'approved' | 'rejected'
+    review_notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    reviewed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    reviewed_by: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
+
+
+class SupplierPerformanceRecord(Base, UUIDMixin):
+    """Historical supplier performance scorecard entry (OTIF, Quality, Delay)."""
+    __tablename__ = "supplier_performance_records"
+
+    supplier_profile_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("supplier_profiles.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    buyer_org_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    period_label: Mapped[str] = mapped_column(String(50), nullable=False)  # '2026-Q1', '2026-08'
+    otif_rate_percent: Mapped[float] = mapped_column(Float, nullable=False)
+    quality_rejection_rate_percent: Mapped[float] = mapped_column(Float, nullable=False)
+    price_variance_percent: Mapped[float] = mapped_column(Float, default=0.0)
+    avg_lead_time_days: Mapped[float] = mapped_column(Float, nullable=False)
+    avg_delay_days: Mapped[float] = mapped_column(Float, default=0.0)
+    fill_rate_percent: Mapped[float] = mapped_column(Float, default=98.0)
+    order_accuracy_percent: Mapped[float] = mapped_column(Float, default=99.0)
+    response_time_hours: Mapped[float] = mapped_column(Float, default=4.5)
+    health_status: Mapped[str] = mapped_column(String(50), default="healthy")  # 'healthy' | 'watch' | 'at_risk'
+    total_orders_evaluated: Mapped[int] = mapped_column(Integer, default=24)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class EnterpriseDocument(Base, UUIDMixin):
+    """Organization-isolated document vault (specs, ISO certificates, contract drafts)."""
+    __tablename__ = "enterprise_documents"
+
+    org_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    doc_type: Mapped[str] = mapped_column(String(100), nullable=False)  # 'quotation' | 'rfq' | 'purchase_order' | 'contract' | 'certification' | 'product_specification'
+    file_url: Mapped[str] = mapped_column(String(500), nullable=False)
+    file_size_bytes: Mapped[int] = mapped_column(Integer, default=1048576)
+    mime_type: Mapped[str] = mapped_column(String(100), default="application/pdf")
+    version_number: Mapped[int] = mapped_column(Integer, default=1)
+    related_entity_type: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    related_entity_id: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    uploaded_by: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
+    is_confidential: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class Shipment(Base, UUIDMixin, TimestampMixin):
+    """Carrier tracking and logistics status for purchase orders."""
+    __tablename__ = "shipments"
+
+    purchase_order_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("enterprise_purchase_orders.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    tracking_number: Mapped[str] = mapped_column(String(100), unique=True, nullable=False, index=True)
+    carrier_name: Mapped[str] = mapped_column(String(100), default="BlueDart Express")
+    shipping_method: Mapped[str] = mapped_column(String(100), default="Air Cargo")
+    origin_location: Mapped[str] = mapped_column(String(255), nullable=False)
+    destination_location: Mapped[str] = mapped_column(String(255), nullable=False)
+    shipped_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    estimated_delivery_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    actual_delivery_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    transit_days: Mapped[int] = mapped_column(Integer, default=3)
+    delay_days: Mapped[int] = mapped_column(Integer, default=0)
+    quantity_shipped: Mapped[float] = mapped_column(Float, nullable=False)
+    status: Mapped[str] = mapped_column(String(50), default="in_transit")  # 'manifested' | 'in_transit' | 'customs_hold' | 'out_for_delivery' | 'delivered'
+    tracking_events_json: Mapped[List[Dict[str, Any]]] = mapped_column(JSONB, default=list)

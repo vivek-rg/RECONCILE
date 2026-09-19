@@ -11,13 +11,32 @@ import {
 
 const API_BASE = '/api/v1';
 
+let authToken: string | null = localStorage.getItem('reconcile_token');
+
+export function setAuthToken(token: string | null) {
+  authToken = token;
+  if (token) {
+    localStorage.setItem('reconcile_token', token);
+  } else {
+    localStorage.removeItem('reconcile_token');
+  }
+}
+
+export function getAuthToken(): string | null {
+  return authToken || localStorage.getItem('reconcile_token');
+}
+
 async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
+  const token = getAuthToken();
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(options?.headers as Record<string, string>),
+  };
+
   const res = await fetch(`${API_BASE}${url}`, {
-    headers: {
-      'Content-Type': 'application/json',
-      ...options?.headers,
-    },
     ...options,
+    headers,
   });
 
   if (!res.ok) {
@@ -33,7 +52,60 @@ async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  // Suppliers & Products
+  // Authentication & Multi-Tenancy
+  login: (email: string, password = '123') =>
+    fetchJson<{ access_token: string; token_type: string; user: any }>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    }),
+  getMe: () => fetchJson<any>('/auth/me'),
+  getDemoAccounts: () => fetchJson<{ accounts: any[] }>('/auth/demo-accounts'),
+
+  // Component Intelligence (BOM & Sourcing)
+  getComponents: () => fetchJson<any[]>('/components'),
+  getComponentDetail: (id: string) => fetchJson<any>(`/components/${id}`),
+  explainComponentSourcing: (id: string) => fetchJson<any>(`/components/${id}/explain`, { method: 'POST' }),
+
+  // RFQ Broadcast & Quote Normalization
+  broadcastRfq: (data: { component_id: string; target_quantity: number; required_delivery_days: number; target_price?: number; notes?: string }) =>
+    fetchJson<any>('/rfqs/broadcast', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  getRfqs: () => fetchJson<any[]>('/rfqs'),
+  getRfqQuotes: (rfqId: string) => fetchJson<{ rfq: any; quotes: any[] }>(`/rfqs/${rfqId}/quotes`),
+  optimizeRfq: (rfqId: string) => fetchJson<any>(`/rfqs/${rfqId}/optimize`, { method: 'POST' }),
+  awardRfq: (rfqId: string, winner_supplier_id: string, notes?: string) =>
+    fetchJson<any>(`/rfqs/${rfqId}/award`, {
+      method: 'POST',
+      body: JSON.stringify({ winner_supplier_id, notes }),
+    }),
+
+  // Agent-to-Agent Negotiation Engine
+  initiateNegotiation: (data: { quotation_id: string; target_price?: number; initial_message?: string }) =>
+    fetchJson<any>('/negotiations/initiate', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  getNegotiation: (id: string) => fetchJson<any>(`/negotiations/${id}`),
+  executeNegotiationRound: (id: string, data: { action: 'counter' | 'accept' | 'reject' | 'clarify'; counter_price?: number; message_text?: string }) =>
+    fetchJson<any>(`/negotiations/${id}/round`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  acceptNegotiationOffer: (id: string) =>
+    fetchJson<any>(`/negotiations/${id}/accept`, { method: 'POST' }),
+
+  // Multi-Agent Activity & Observability
+  getAgentRuns: () => fetchJson<any[]>('/agent-activity/runs'),
+  getAgentLiveStatus: () => fetchJson<any>('/agent-activity/live-status'),
+
+  // Seller Organization Workspace
+  getSellerOverview: () => fetchJson<any>('/seller/overview'),
+  getSellerCatalog: () => fetchJson<any[]>('/seller/catalog'),
+  getSellerOrders: () => fetchJson<any[]>('/seller/orders'),
+
+  // Existing Suppliers & Products
   getSuppliers: () => fetchJson<Supplier[]>('/suppliers'),
   getSupplierDetail: (id: string) => fetchJson<Supplier>(`/suppliers/${id}`),
   getProducts: () => fetchJson<Product[]>('/products'),
@@ -99,4 +171,104 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ recommendation_id, rating, feedback_text }),
     }),
+
+  // Enterprise Quotation Management & Versioning
+  calculateLandedCost: (data: any) =>
+    fetchJson<{ status: string; breakdown: any }>('/quotations/calculate-landed-cost', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  updateQuotationManual: (quotationId: string, data: any) =>
+    fetchJson<any>(`/quotations/${quotationId}/update-manual`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  getQuotationVersions: (quotationId: string) =>
+    fetchJson<{ status: string; quotation_id: string; quote_number: string; current_version_number: number; versions: any[] }>(`/quotations/${quotationId}/versions`),
+
+  // Supplier Intelligence, Scorecards & MCDA Priority Weights
+  getSupplierScorecards: (buyerOrgId?: string) => {
+    const q = buyerOrgId ? `?buyer_org_id=${buyerOrgId}` : '';
+    return fetchJson<{ status: string; scorecards: any[] }>(`/supplier-scorecards${q}`);
+  },
+  getPriorityWeights: (orgId: string) =>
+    fetchJson<{ status: string; weights: any }>(`/supplier-scorecards/weights?org_id=${orgId}`),
+  updatePriorityWeights: (data: any) =>
+    fetchJson<any>('/supplier-scorecards/weights', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  getConcentrationAnalysis: (orgId: string, threshold = 70.0) =>
+    fetchJson<any>(`/supplier-scorecards/concentration?org_id=${orgId}&threshold_percent=${threshold}`),
+  getSwitchingCosts: (componentId: string) =>
+    fetchJson<any>(`/supplier-scorecards/switching-costs?component_id=${componentId}`),
+  getOnboardingRequests: (buyerOrgId: string) =>
+    fetchJson<{ status: string; requests: any[] }>(`/supplier-scorecards/onboarding?buyer_org_id=${buyerOrgId}`),
+  submitOnboardingRequest: (data: any) =>
+    fetchJson<any>('/supplier-scorecards/onboarding', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  reviewOnboardingRequest: (requestId: string, data: any) =>
+    fetchJson<any>(`/supplier-scorecards/onboarding/${requestId}/review`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
+  // Contracts, Purchase Order Shipments & Document Vault
+  getPurchaseOrders: (orgId?: string) => {
+    const q = orgId ? `?org_id=${orgId}` : '';
+    return fetchJson<{ status: string; purchase_orders: any[] }>(`/purchase-orders${q}`);
+  },
+  getContracts: (orgId: string) =>
+    fetchJson<{ status: string; contracts: any[] }>(`/contracts?org_id=${orgId}`),
+  createContract: (data: any) =>
+    fetchJson<any>('/contracts', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  updatePOLifecycle: (poId: string, data: any) =>
+    fetchJson<any>(`/purchase-orders/${poId}/lifecycle`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  getPOShipments: (poId: string) =>
+    fetchJson<{ status: string; shipments: any[] }>(`/purchase-orders/${poId}/shipments`),
+  createPOShipment: (poId: string, data: any) =>
+    fetchJson<any>(`/purchase-orders/${poId}/shipments`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  getDocuments: (orgId: string, docType?: string) => {
+    const q = docType ? `&doc_type=${docType}` : '';
+    return fetchJson<{ status: string; documents: any[] }>(`/documents?org_id=${orgId}${q}`);
+  },
+  uploadDocument: (data: any) =>
+    fetchJson<any>('/documents', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  // AI Copilot, Global Search & Bulk CSV
+  queryCopilot: (data: { query: string; org_id: string; context_type?: string }) =>
+    fetchJson<any>('/copilot/query', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  globalSearch: (query: string, orgId?: string) => {
+    const orgParam = orgId ? `&org_id=${orgId}` : '';
+    return fetchJson<{ status: string; query: string; results: any[] }>(`/copilot/search?q=${encodeURIComponent(query)}${orgParam}`);
+  },
+  previewBulkCsv: (data: { import_type: string; csv_content: string; org_id: string }) =>
+    fetchJson<any>('/copilot/bulk/import-preview', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  commitBulkCsv: (data: { import_type: string; org_id: string; rows: any[] }) =>
+    fetchJson<any>('/copilot/bulk/import-commit', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  getReportExportUrl: (reportType: string, orgId: string) =>
+    `/api/v1/copilot/reports/export?report_type=${reportType}&org_id=${orgId}`,
 };

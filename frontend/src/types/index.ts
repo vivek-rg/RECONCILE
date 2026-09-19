@@ -154,3 +154,427 @@ export interface OutcomeAnalytics {
   average_actual_otif_pct: number;
   average_cycle_time_hours: number;
 }
+
+// ==========================================
+// ENTERPRISE PLATFORM TYPES (v4)
+// ==========================================
+
+export type OrganizationType = 'buyer' | 'seller';
+
+export interface EnterpriseUser {
+  id: string;
+  email: string;
+  full_name: string;
+  role: string;
+  department: string;
+  organization_id: string;
+  organization_name: string;
+  organization_type: OrganizationType;
+  organization_slug: string;
+}
+
+export interface DemoAccount {
+  email: string;
+  full_name: string;
+  role: string;
+  department?: string;
+  organization_name: string;
+  organization_type: OrganizationType;
+  organization_slug: string;
+  label?: string;
+}
+
+export interface ComponentBOMItem {
+  id: string;
+  name: string;
+  category: string;
+  sku: string;
+  unit_of_measure: string;
+  target_unit_price: number;
+  current_price: number;
+  monthly_demand: number;
+  criticality: 'low' | 'medium' | 'high' | 'critical';
+  primary_supplier_name: string;
+  specifications?: Record<string, any>;
+}
+
+export interface ComponentSupplierRanking {
+  tier: number;
+  supplier_id: string;
+  supplier_name: string;
+  location: string;
+  unit_price: number;
+  lead_time_days: number;
+  reliability_score: number;
+  quality_rating: number;
+  financial_score: number;
+  monthly_capacity: number;
+  min_order_qty: number;
+  composite_score: number;
+  status: string;
+  price_trend?: { month: string; price: number }[];
+}
+
+export interface ComponentDetail {
+  id: string;
+  name: string;
+  category: string;
+  sku: string;
+  unit_of_measure: string;
+  target_unit_price: number;
+  monthly_demand: number;
+  criticality: string;
+  specifications: Record<string, any>;
+  suppliers: ComponentSupplierRanking[];
+  sourcing_strategy: {
+    primary_supplier: string;
+    backup_supplier: string;
+    split_ratio: string;
+    total_monthly_spend: number;
+  };
+}
+
+export interface RFQItem {
+  id: string;
+  rfq_number: string;
+  component_id: string;
+  component_name?: string;
+  target_quantity: number;
+  required_delivery_date: string;
+  target_price?: number;
+  status: 'draft' | 'sent' | 'responded' | 'negotiating' | 'shortlisted' | 'awarded' | 'rejected' | 'expired';
+  created_at: string;
+  recipient_count?: number;
+  quotations_count?: number;
+}
+
+export interface QuotationDetail {
+  id: string;
+  quote_number: string;
+  rfq_id: string;
+  seller_org_id: string;
+  seller_name: string;
+  supplier_profile_id: string;
+  unit_price: number;
+  total_price: number;
+  available_quantity: number;
+  lead_time_days: number;
+  min_order_qty: number;
+  logistics_cost: number;
+  landed_unit_cost: number;
+  payment_terms: string;
+  validity_days: number;
+  quality_grade: string;
+  reliability_score: number;
+  status: string;
+}
+
+export interface OptimizationAllocation {
+  supplier_id: string;
+  supplier_name: string;
+  allocated_units: number;
+  unit_price: number;
+  landed_cost_per_unit: number;
+  subtotal_cost: number;
+  allocation_percentage: number;
+}
+
+export interface OptimizationResult {
+  rfq_id: string;
+  optimization_status: string;
+  total_cost: number;
+  expected_savings: number;
+  baseline_cost: number;
+  allocations: OptimizationAllocation[];
+  objective_value?: number;
+  constraints_met?: boolean;
+}
+
+export interface NegotiationMessageItem {
+  id: string;
+  round_number: number;
+  sender_role: 'buyer_agent' | 'seller_agent' | 'human_buyer' | 'human_seller';
+  proposed_price: number;
+  proposed_quantity: number;
+  proposed_lead_time_days: number;
+  message_text: string;
+  created_at: string;
+}
+
+export interface NegotiationDetail {
+  id: string;
+  negotiation_number: string;
+  rfq_id: string;
+  quotation_id: string;
+  supplier_name: string;
+  component_name: string;
+  current_round: number;
+  max_rounds: number;
+  initial_quoted_price: number;
+  current_buyer_offer: number;
+  current_seller_offer: number;
+  target_price: number;
+  buyer_policy_bound: number;
+  seller_floor_price?: number;
+  status: 'active' | 'agreed' | 'rejected' | 'escalated_to_human';
+  messages: NegotiationMessageItem[];
+  suggested_buyer_counter?: {
+    counter_price: number;
+    proposed_message: string;
+  };
+}
+
+export interface AgentRunStep {
+  step: string;
+  status: 'completed' | 'in_progress' | 'pending';
+  timestamp: string;
+  details?: string;
+}
+
+export interface AgentRunItem {
+  id: string;
+  agent_name: string;
+  task_description: string;
+  status: 'running' | 'completed' | 'failed';
+  duration_ms?: number;
+  correlation_id: string;
+  created_at: string;
+  completed_at?: string;
+  steps_json?: AgentRunStep[];
+  result_summary?: string;
+}
+
+export interface SellerOverviewData {
+  seller_organization: string;
+  seller_slug: string;
+  supplier_name: string;
+  reliability_rating: number;
+  total_revenue: number;
+  active_orders_count: number;
+  pending_rfqs_count: number;
+  total_quotations_submitted: number;
+  total_monthly_capacity: number;
+  capacity_utilization_pct: number;
+}
+
+export interface SellerCatalogItem {
+  id: string;
+  component_id: string;
+  component_name: string;
+  component_sku: string;
+  unit_price: number;
+  monthly_capacity: number;
+  lead_time_days: number;
+  min_order_qty: number;
+  logistics_cost_per_unit: number;
+  payment_terms: string;
+  quality_grade: string;
+  is_active: boolean;
+  internal_unit_cost?: number;
+  floor_margin_percent?: number;
+}
+
+export interface SellerOrder {
+  id: string;
+  po_number: string;
+  buyer_organization_name: string;
+  component_name: string;
+  quantity: number;
+  unit_price: number;
+  total_amount: number;
+  status: string;
+  expected_delivery_date: string;
+  created_at: string;
+}
+
+export interface VolumeTier {
+  min_quantity: number;
+  max_quantity?: number | null;
+  unit_price: number;
+  discount_percent?: number;
+}
+
+export interface QuotationVersion {
+  id?: string;
+  version_number: number;
+  is_current: boolean;
+  unit_price: number;
+  total_price: number;
+  landed_unit_cost: number;
+  lead_time_days: number;
+  min_order_qty: number;
+  logistics_cost: number;
+  packaging_cost: number;
+  tax_rate_percent: number;
+  payment_terms: string;
+  delivery_terms?: string;
+  volume_tiers?: VolumeTier[];
+  changed_by: string;
+  change_reason: string;
+  created_at?: string;
+}
+
+export interface LandedCostBreakdown {
+  base_unit_price: number;
+  effective_unit_price: number;
+  quantity: number;
+  subtotal: number;
+  discount_amount: number;
+  discounted_subtotal: number;
+  logistics_total: number;
+  packaging_total: number;
+  insurance_total: number;
+  tax_rate_percent: number;
+  tax_amount: number;
+  total_landed_cost: number;
+  effective_landed_unit_cost: number;
+  currency: string;
+  applied_tier_label?: string;
+}
+
+export interface PriorityWeights {
+  weight_price: number;
+  weight_reliability: number;
+  weight_lead_time: number;
+  weight_capacity: number;
+  weight_quality: number;
+  weight_logistics: number;
+  weight_risk: number;
+  weight_switching_cost: number;
+}
+
+export interface SupplierPerformanceTrend {
+  period_label: string;
+  otif_rate_percent: number;
+  quality_rejection_rate_percent: number;
+  avg_lead_time_days: number;
+  avg_delay_days: number;
+  health_status: 'healthy' | 'watch' | 'at_risk';
+}
+
+export interface SupplierScorecard {
+  supplier_profile_id: string;
+  name: string;
+  category: string;
+  tier: string;
+  location: string;
+  reliability_score: number;
+  quality_rating: number;
+  financial_stability_score: number;
+  health_status: 'healthy' | 'watch' | 'at_risk';
+  health_reasons: string[];
+  current_metrics: {
+    otif_rate_percent: number;
+    quality_rejection_rate_percent: number;
+    avg_lead_time_days: number;
+    avg_delay_days: number;
+    fill_rate_percent: number;
+    order_accuracy_percent: number;
+    response_time_hours: number;
+  };
+  history: SupplierPerformanceTrend[];
+}
+
+export interface EnterpriseContract {
+  id: string;
+  contract_number: string;
+  title: string;
+  supplier_name: string;
+  supplier_profile_id: string;
+  component_name: string;
+  component_id: string;
+  contracted_unit_price: number;
+  volume_commitment: number;
+  fulfilled_volume: number;
+  fulfillment_percent: number;
+  start_date: string;
+  end_date: string;
+  renewal_date?: string;
+  days_until_expiry: number;
+  status: 'active' | 'expiring_soon' | 'expired' | 'terminated';
+  discount_percent: number;
+  payment_terms: string;
+  delivery_terms: string;
+  notes?: string;
+}
+
+export interface ShipmentTrackingEvent {
+  timestamp: string;
+  location: string;
+  event: string;
+}
+
+export interface Shipment {
+  id: string;
+  purchase_order_id: string;
+  tracking_number: string;
+  carrier_name: string;
+  shipping_method: string;
+  origin_location: string;
+  destination_location: string;
+  shipped_at?: string;
+  estimated_delivery_at: string;
+  actual_delivery_at?: string;
+  transit_days: number;
+  delay_days: number;
+  quantity_shipped: number;
+  status: 'manifested' | 'in_transit' | 'customs_hold' | 'out_for_delivery' | 'delivered';
+  tracking_events_json?: ShipmentTrackingEvent[];
+}
+
+export interface SupplierOnboardingItem {
+  id: string;
+  company_name: string;
+  contact_email: string;
+  category: string;
+  location: string;
+  capacity_monthly: number;
+  moq: number;
+  lead_time_days: number;
+  certifications: string[];
+  status: 'invited' | 'pending' | 'under_review' | 'approved' | 'rejected' | 'suspended';
+  review_notes?: string;
+  submitted_at: string;
+}
+
+export interface EnterpriseDocItem {
+  id: string;
+  title: string;
+  doc_type: string;
+  file_url: string;
+  file_size_bytes: number;
+  mime_type: string;
+  version_number: number;
+  is_confidential: boolean;
+  created_at: string;
+}
+
+export interface SearchResultItem {
+  id: string;
+  type: 'component' | 'supplier' | 'rfq' | 'purchase_order' | 'contract';
+  title: string;
+  subtitle: string;
+  badge: string;
+  action_view: string;
+}
+
+export interface CopilotQueryResponse {
+  status: string;
+  query: string;
+  answer: string;
+  governance_mode: 'AUTONOMOUS' | 'REQUIRES APPROVAL' | 'BLOCKED';
+  boundary_explanation: string;
+  data_citations: { type: string; count: number }[];
+}
+
+export interface BulkImportPreviewResponse {
+  status: string;
+  import_type: string;
+  total_rows: number;
+  valid_rows_count: number;
+  has_errors: boolean;
+  errors: string[];
+  warnings: string[];
+  preview_rows: Record<string, any>[];
+}
+

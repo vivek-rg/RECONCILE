@@ -12,11 +12,21 @@ from app.api.routes_recommendations import router as recommendations_router
 from app.api.routes_messaging import router as messaging_router
 from app.api.routes_audit import router as audit_router
 from app.api.routes_whatif import router as whatif_router
+from app.api.routes_auth import router as auth_router
+from app.api.routes_components import router as components_router
+from app.api.routes_rfq import router as rfq_router
+from app.api.routes_negotiation import router as negotiation_router
+from app.api.routes_agent_activity import router as agent_activity_router
+from app.api.routes_seller import router as seller_router
+from app.api.routes_quotation_mgmt import router as quotation_mgmt_router
+from app.api.routes_supplier_scorecard import router as supplier_scorecard_router
+from app.api.routes_contracts_orders import router as contracts_orders_router
+from app.api.routes_copilot import router as copilot_router
 
 app = FastAPI(
-    title=settings.APP_NAME,
-    version="3.0.0",
-    description="RECONCILE v3: Policy-Governed Decision Engine for MSME Manufacturers",
+    title="RECONCILE Enterprise Platform",
+    version="4.0.0",
+    description="Enterprise Supply Chain Intelligence, Procurement Optimization & Agent-to-Agent Commerce Platform",
     openapi_url=f"{settings.API_V1_STR}/openapi.json",
     docs_url=f"{settings.API_V1_STR}/docs",
     redoc_url=f"{settings.API_V1_STR}/redoc",
@@ -32,6 +42,16 @@ app.add_middleware(
 )
 
 # Register API Routers
+app.include_router(auth_router, prefix=settings.API_V1_STR, tags=["Authentication & Tenant Isolation"])
+app.include_router(components_router, prefix=settings.API_V1_STR, tags=["Component Intelligence & BOM"])
+app.include_router(rfq_router, prefix=settings.API_V1_STR, tags=["RFQ Broadcast & Quote Normalization"])
+app.include_router(negotiation_router, prefix=settings.API_V1_STR, tags=["Agent-to-Agent Negotiation Engine"])
+app.include_router(agent_activity_router, prefix=settings.API_V1_STR, tags=["Multi-Agent Activity & Observability"])
+app.include_router(seller_router, prefix=settings.API_V1_STR, tags=["Seller Organization Workspace"])
+app.include_router(quotation_mgmt_router, prefix=settings.API_V1_STR, tags=["Quotation Management"])
+app.include_router(supplier_scorecard_router, prefix=settings.API_V1_STR, tags=["Supplier Scorecards & Intelligence"])
+app.include_router(contracts_orders_router, prefix=settings.API_V1_STR, tags=["Contracts, Orders & Logistics"])
+app.include_router(copilot_router, prefix=settings.API_V1_STR, tags=["AI Copilot & Operations Hub"])
 app.include_router(suppliers_router, prefix=settings.API_V1_STR, tags=["Suppliers & Products"])
 app.include_router(dashboard_router, prefix=settings.API_V1_STR, tags=["Executive Dashboard"])
 app.include_router(events_router, prefix=settings.API_V1_STR, tags=["Disruption Events & Signal Ingestion"])

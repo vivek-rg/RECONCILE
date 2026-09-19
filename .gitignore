@@ -25,6 +25,8 @@ wheels/
 venv/
 ENV/
 env/
+reco/
+backend/reco/
 .env
 .venv
 

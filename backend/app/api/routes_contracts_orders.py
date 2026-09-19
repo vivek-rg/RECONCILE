@@ -1,0 +1,368 @@
+"""Enterprise Contracts, Purchase Orders Lifecycle, Shipments, and Document Vault Router.
+
+Tracks supply contracts, volume commitments, PO progression, carrier logistics,
+and organization-isolated enterprise documents.
+"""
+
+from typing import List, Dict, Any, Optional
+import uuid
+from datetime import datetime, timezone, timedelta
+from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select, desc
+
+from app.db.session import get_db
+from app.models.enterprise import (
+    EnterpriseContract,
+    EnterprisePurchaseOrder,
+    Shipment,
+    EnterpriseDocument,
+    SupplierProfile,
+    Component,
+    AuditEvent,
+)
+
+
+router = APIRouter(prefix="", tags=["Contracts, Orders & Logistics"])
+
+
+# --- Schemas ---
+
+class CreateContractRequest(BaseModel):
+    contract_number: str
+    buyer_org_id: str
+    seller_org_id: str
+    supplier_profile_id: str
+    component_id: str
+    title: str
+    contracted_unit_price: float
+    volume_commitment: float
+    start_date: datetime
+    end_date: datetime
+    discount_percent: float = 0.0
+    payment_terms: str = "Net 30"
+    delivery_terms: str = "FOB Origin"
+    notes: Optional[str] = None
+
+
+class POLifecycleUpdateRequest(BaseModel):
+    user_id: Optional[str] = None
+    user_name: Optional[str] = "Supply Chain Manager"
+    new_status: str = Field(..., pattern="^(pending_approval|approved|issued|acknowledged|in_transit|delivered|cancelled)$")
+    reason: Optional[str] = "Standard procurement lifecycle advancement"
+
+
+class CreateShipmentRequest(BaseModel):
+    purchase_order_id: str
+    carrier_name: str = "BlueDart Express"
+    shipping_method: str = "Air Cargo"
+    origin_location: str
+    destination_location: str
+    quantity_shipped: float
+    transit_days: int = 3
+    estimated_delivery_at: datetime
+
+
+class DocumentUploadRequest(BaseModel):
+    org_id: str
+    title: str
+    doc_type: str = Field(..., pattern="^(quotation|rfq|purchase_order|contract|certification|product_specification|invoice|quality_report)$")
+    file_url: str
+    mime_type: str = "application/pdf"
+    version_number: int = 1
+    related_entity_type: Optional[str] = None
+    related_entity_id: Optional[str] = None
+    is_confidential: bool = True
+
+
+# --- Endpoints ---
+
+@router.get("/contracts")
+async def list_enterprise_contracts(
+    org_id: str = Query(..., description="Organization UUID (Buyer or Seller)"),
+    db: AsyncSession = Depends(get_db),
+):
+    """Lists enterprise contracts with volume fulfillment and expiration alerts."""
+    res = await db.execute(
+        select(EnterpriseContract, SupplierProfile, Component)
+        .join(SupplierProfile, EnterpriseContract.supplier_profile_id == SupplierProfile.id)
+        .join(Component, EnterpriseContract.component_id == Component.id)
+        .where(
+            (EnterpriseContract.buyer_org_id == org_id) | (EnterpriseContract.seller_org_id == org_id)
+        )
+        .order_by(desc(EnterpriseContract.created_at))
+    )
+    rows = res.all()
+
+    now = datetime.now(timezone.utc)
+    contracts = []
+
+    for c, sp, comp in rows:
+        # Determine status and expiration alerts
+        days_until_expiry = (c.end_date - now).days if c.end_date else 999
+        status = c.status
+        if days_until_expiry < 0:
+            status = "expired"
+        elif days_until_expiry <= 30 and status == "active":
+            status = "expiring_soon"
+
+        fulfillment_pct = round((c.fulfilled_volume / c.volume_commitment * 100.0), 1) if c.volume_commitment > 0 else 0.0
+
+        contracts.append({
+            "id": c.id,
+            "contract_number": c.contract_number,
+            "title": c.title,
+            "supplier_name": sp.name,
+            "supplier_profile_id": sp.id,
+            "component_name": comp.name,
+            "component_id": comp.id,
+            "contracted_unit_price": c.contracted_unit_price,
+            "volume_commitment": c.volume_commitment,
+            "fulfilled_volume": c.fulfilled_volume,
+            "fulfillment_percent": fulfillment_pct,
+            "start_date": c.start_date.isoformat(),
+            "end_date": c.end_date.isoformat(),
+            "renewal_date": c.renewal_date.isoformat() if c.renewal_date else None,
+            "days_until_expiry": days_until_expiry,
+            "status": status,
+            "discount_percent": c.discount_percent,
+            "payment_terms": c.payment_terms,
+            "delivery_terms": c.delivery_terms,
+            "notes": c.notes,
+        })
+
+    return {"status": "success", "contracts": contracts}
+
+
+@router.post("/contracts")
+async def create_enterprise_contract(
+    payload: CreateContractRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    """Registers an enterprise supply contract."""
+    contract = EnterpriseContract(
+        id=str(uuid.uuid4()),
+        contract_number=payload.contract_number,
+        buyer_org_id=payload.buyer_org_id,
+        seller_org_id=payload.seller_org_id,
+        supplier_profile_id=payload.supplier_profile_id,
+        component_id=payload.component_id,
+        title=payload.title,
+        contracted_unit_price=payload.contracted_unit_price,
+        volume_commitment=payload.volume_commitment,
+        fulfilled_volume=0.0,
+        start_date=payload.start_date,
+        end_date=payload.end_date,
+        discount_percent=payload.discount_percent,
+        payment_terms=payload.payment_terms,
+        delivery_terms=payload.delivery_terms,
+        notes=payload.notes,
+        status="active",
+    )
+    db.add(contract)
+
+    # Audit event
+    audit = AuditEvent(
+        id=str(uuid.uuid4()),
+        org_id=payload.buyer_org_id,
+        actor="Procurement Director",
+        actor_type="user",
+        action="contract_created",
+        entity_type="contract",
+        entity_id=contract.id,
+        new_values={
+            "contract_number": contract.contract_number,
+            "unit_price": contract.contracted_unit_price,
+            "commitment": contract.volume_commitment,
+        },
+        reason="Enterprise supply agreement established",
+        correlation_id=f"contract-{contract.contract_number}",
+    )
+    db.add(audit)
+
+    await db.commit()
+    await db.refresh(contract)
+    return {"status": "success", "contract": contract}
+
+
+@router.get("/purchase-orders")
+async def list_purchase_orders(
+    org_id: Optional[str] = Query(None, description="Organization UUID"),
+    db: AsyncSession = Depends(get_db),
+):
+    """Lists purchase orders with component details and current lifecycle status."""
+    query = select(EnterprisePurchaseOrder, Component).outerjoin(
+        Component, EnterprisePurchaseOrder.component_id == Component.id
+    )
+    if org_id:
+        query = query.where(
+            (EnterprisePurchaseOrder.buyer_org_id == org_id) |
+            (EnterprisePurchaseOrder.seller_org_id == org_id)
+        )
+    query = query.order_by(desc(EnterprisePurchaseOrder.created_at))
+    res = await db.execute(query)
+    rows = res.all()
+
+    return {
+        "status": "success",
+        "purchase_orders": [
+            {
+                "id": str(p.id),
+                "po_number": p.po_number,
+                "buyer_org_id": str(p.buyer_org_id),
+                "seller_org_id": str(p.seller_org_id),
+                "component_id": str(p.component_id) if p.component_id else None,
+                "component_name": comp.name if comp else "Component",
+                "quantity": p.quantity,
+                "unit_price": p.unit_price,
+                "total_amount": p.total_amount,
+                "status": p.status,
+                "delivery_date": p.delivery_date.isoformat() if p.delivery_date else None,
+                "created_at": p.created_at.isoformat() if p.created_at else None,
+            }
+            for p, comp in rows
+        ],
+    }
+
+
+@router.post("/purchase-orders/{po_id}/lifecycle")
+async def update_po_lifecycle(
+    po_id: str,
+    payload: POLifecycleUpdateRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    """Advances purchase order status across the operational lifecycle."""
+    po = await db.get(EnterprisePurchaseOrder, po_id)
+    if not po:
+        raise HTTPException(status_code=404, detail="Purchase order not found")
+
+    old_status = po.status
+    po.status = payload.new_status
+    if payload.new_status == "approved":
+        po.approval_status = "approved"
+
+    # Audit log
+    audit = AuditEvent(
+        id=str(uuid.uuid4()),
+        org_id=po.buyer_org_id,
+        actor=payload.user_name or "Procurement Lead",
+        actor_type="user",
+        action="po_lifecycle_transition",
+        entity_type="purchase_order",
+        entity_id=po.id,
+        old_values={"status": old_status},
+        new_values={"status": payload.new_status},
+        reason=payload.reason or "Lifecycle stage advanced",
+        correlation_id=f"po-lifecycle-{po.po_number}",
+    )
+    db.add(audit)
+
+    await db.commit()
+    await db.refresh(po)
+
+    return {
+        "status": "success",
+        "po_number": po.po_number,
+        "old_status": old_status,
+        "new_status": po.status,
+    }
+
+
+@router.get("/purchase-orders/{po_id}/shipments")
+async def get_po_shipments(
+    po_id: str,
+    db: AsyncSession = Depends(get_db),
+):
+    """Lists carrier tracking and shipment events for a purchase order."""
+    res = await db.execute(
+        select(Shipment)
+        .where(Shipment.purchase_order_id == po_id)
+        .order_by(desc(Shipment.created_at))
+    )
+    shipments = res.scalars().all()
+    return {"status": "success", "shipments": shipments}
+
+
+@router.post("/purchase-orders/{po_id}/shipments")
+async def create_po_shipment(
+    po_id: str,
+    payload: CreateShipmentRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    """Dispatches a shipment and attaches tracking number to the PO."""
+    po = await db.get(EnterprisePurchaseOrder, po_id)
+    if not po:
+        raise HTTPException(status_code=404, detail="Purchase order not found")
+
+    tracking_num = f"BD-{uuid.uuid4().hex[:8].upper()}"
+    shipment = Shipment(
+        id=str(uuid.uuid4()),
+        purchase_order_id=po_id,
+        tracking_number=tracking_num,
+        carrier_name=payload.carrier_name,
+        shipping_method=payload.shipping_method,
+        origin_location=payload.origin_location,
+        destination_location=payload.destination_location,
+        quantity_shipped=payload.quantity_shipped,
+        transit_days=payload.transit_days,
+        shipped_at=datetime.now(timezone.utc),
+        estimated_delivery_at=payload.estimated_delivery_at,
+        status="in_transit",
+        tracking_events_json=[
+            {
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "location": payload.origin_location,
+                "event": "Consignment booked & customs manifest generated",
+            }
+        ],
+    )
+    db.add(shipment)
+
+    # Transition PO to in_transit
+    po.status = "in_transit"
+
+    await db.commit()
+    await db.refresh(shipment)
+
+    return {"status": "success", "shipment": shipment}
+
+
+@router.get("/documents")
+async def list_enterprise_documents(
+    org_id: str = Query(..., description="Organization UUID"),
+    doc_type: Optional[str] = None,
+    db: AsyncSession = Depends(get_db),
+):
+    """Lists organization-isolated documents from the enterprise vault."""
+    query = select(EnterpriseDocument).where(EnterpriseDocument.org_id == org_id)
+    if doc_type:
+        query = query.where(EnterpriseDocument.doc_type == doc_type)
+    
+    res = await db.execute(query.order_by(desc(EnterpriseDocument.created_at)))
+    documents = res.scalars().all()
+    return {"status": "success", "documents": documents}
+
+
+@router.post("/documents")
+async def register_enterprise_document(
+    payload: DocumentUploadRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    """Registers document metadata in the enterprise document vault."""
+    doc = EnterpriseDocument(
+        id=str(uuid.uuid4()),
+        org_id=payload.org_id,
+        title=payload.title,
+        doc_type=payload.doc_type,
+        file_url=payload.file_url,
+        mime_type=payload.mime_type,
+        version_number=payload.version_number,
+        related_entity_type=payload.related_entity_type,
+        related_entity_id=payload.related_entity_id,
+        is_confidential=payload.is_confidential,
+    )
+    db.add(doc)
+    await db.commit()
+    await db.refresh(doc)
+    return {"status": "success", "document": doc}

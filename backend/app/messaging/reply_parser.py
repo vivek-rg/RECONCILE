@@ -2,7 +2,7 @@
 
 Extracts:
 - price_per_unit: float
-- currency: str (e.g. 'USD')
+- currency: str (e.g. 'INR', 'USD')
 - lead_time_days: int
 - conditions: str
 - confidence: float (0.0 - 1.0)
@@ -12,17 +12,22 @@ Extracts:
 from typing import Dict, Any, Optional
 import re
 import json
-import anthropic
+import logging
 from app.config import settings
+from app.services.groq_provider import groq_provider
+
+logger = logging.getLogger("reconcile.reply_parser")
 
 
 def parse_supplier_reply_regex(reply_text: str) -> Dict[str, Any]:
     """Deterministic regex-based reply parser as high-reliability fallback."""
     text_lower = reply_text.lower()
 
-    # 1. Price extraction
-    # Matches patterns like $18.50, 18.50/unit, $18, 18.50 USD
-    price_match = re.search(r"\$\s*(\d+(?:\.\d{1,2})?)|\b(\d+(?:\.\d{1,2})?)\s*(?:usd|\/unit|\/box|\/roll|dollars)", text_lower)
+    # 1. Price extraction (supports ₹, $, USD, INR, /unit, etc.)
+    price_match = re.search(
+        r"(?:[\$₹]|rs\.?|inr|usd)\s*(\d+(?:\.\d{1,2})?)|\b(\d+(?:\.\d{1,2})?)\s*(?:usd|inr|\/unit|rupees|dollars)",
+        text_lower,
+    )
     price = None
     if price_match:
         price_str = price_match.group(1) or price_match.group(2)
@@ -32,7 +37,6 @@ def parse_supplier_reply_regex(reply_text: str) -> Dict[str, Any]:
             price = None
 
     # 2. Lead time extraction
-    # Matches patterns like '5 days', 'in 4 business days', '3-5 days', 'lead time of 6 days'
     lt_match = re.search(r"(\d+)\s*(?:business\s*)?days|\blead\s*time\s*(?:of\s*)?(\d+)", text_lower)
     lead_time = None
     if lt_match:
@@ -43,20 +47,20 @@ def parse_supplier_reply_regex(reply_text: str) -> Dict[str, Any]:
             lead_time = None
 
     # 3. Currency detection
-    currency = "USD"
-    if "eur" in text_lower or "€" in text_lower:
+    currency = "INR"
+    if "$" in text_lower or "usd" in text_lower:
+        currency = "USD"
+    elif "eur" in text_lower or "€" in text_lower:
         currency = "EUR"
-    elif "gbp" in text_lower or "£" in text_lower:
-        currency = "GBP"
 
     # 4. Conditions detection
     conditions = []
-    if "net 30" in text_lower:
+    if "net 30" in text_lower or "30 days" in text_lower:
         conditions.append("Net 30 Payment Terms")
-    if "fob" in text_lower:
-        conditions.append("FOB Shipping Point")
+    if "moq" in text_lower:
+        conditions.append("MOQ conditions apply")
     if "subject to" in text_lower:
-        conditions.append("Subject to prior raw material inventory")
+        conditions.append("Subject to component availability")
 
     # 5. Confidence scoring
     confidence = 0.50
@@ -74,23 +78,20 @@ def parse_supplier_reply_regex(reply_text: str) -> Dict[str, Any]:
         "price_per_unit": price,
         "currency": currency,
         "lead_time_days": lead_time,
-        "conditions": "; ".join(conditions) if conditions else "Standard delivery",
+        "conditions": "; ".join(conditions) if conditions else "Standard terms",
         "confidence": confidence,
         "requires_manual_review": requires_manual_review,
-        "extraction_method": "deterministic_regex_fallback"
+        "extraction_method": "deterministic_regex_fallback",
     }
 
 
 async def parse_supplier_reply(reply_text: str) -> Dict[str, Any]:
-    """Parse unstructured vendor reply using Claude structured JSON output mode with regex fallback."""
-    if not settings.ANTHROPIC_API_KEY or settings.ANTHROPIC_API_KEY.startswith("your_"):
-        return parse_supplier_reply_regex(reply_text)
-
+    """Parse unstructured vendor reply using Groq JSON completion with regex fallback."""
     prompt = (
-        f"You are a structured data extractor parsing an MSME supplier's quotation email or WhatsApp reply.\n"
+        f"You are a structured data extractor parsing a B2B supplier's quotation response.\n"
         f"Extract the following exact JSON fields from the reply text below:\n"
         f"- price_per_unit: float (or null if not mentioned)\n"
-        f"- currency: string (e.g. 'USD')\n"
+        f"- currency: string (e.g. 'INR' or 'USD')\n"
         f"- lead_time_days: integer (or null if not mentioned)\n"
         f"- conditions: string summarizing payment, delivery, or MOQ constraints\n"
         f"- confidence: float between 0.0 and 1.0 assessing clarity of extraction\n\n"
@@ -99,36 +100,26 @@ async def parse_supplier_reply(reply_text: str) -> Dict[str, Any]:
     )
 
     try:
-        client = anthropic.AsyncAnthropic(api_key=settings.ANTHROPIC_API_KEY)
-        response = await client.messages.create(
-            model=settings.ANTHROPIC_MODEL,
-            max_tokens=250,
-            messages=[{"role": "user", "content": prompt}]
+        res = await groq_provider.json_completion(
+            messages=[{"role": "user", "content": prompt}],
+            temperature=0.1,
         )
-        raw_text = response.content[0].text.strip()
-        # Clean markdown fences if any
-        if raw_text.startswith("```json"):
-            raw_text = raw_text[7:]
-        if raw_text.startswith("```"):
-            raw_text = raw_text[3:]
-        if raw_text.endswith("```"):
-            raw_text = raw_text[:-3]
+        parsed = res.get("data", {})
+        if parsed and ("price_per_unit" in parsed or "lead_time_days" in parsed):
+            price = parsed.get("price_per_unit")
+            lt = parsed.get("lead_time_days")
+            conf = float(parsed.get("confidence", 0.90))
 
-        parsed = json.loads(raw_text.strip())
-        price = parsed.get("price_per_unit")
-        lt = parsed.get("lead_time_days")
-        conf = float(parsed.get("confidence", 0.85))
-
-        return {
-            "price_per_unit": float(price) if price is not None else None,
-            "currency": str(parsed.get("currency", "USD")),
-            "lead_time_days": int(lt) if lt is not None else None,
-            "conditions": str(parsed.get("conditions", "Standard")),
-            "confidence": round(min(1.0, max(0.0, conf)), 2),
-            "requires_manual_review": bool(conf < settings.REPLY_CONFIDENCE_THRESHOLD),
-            "extraction_method": "claude_structured_json"
-        }
+            return {
+                "price_per_unit": float(price) if price is not None else None,
+                "currency": str(parsed.get("currency", "INR")),
+                "lead_time_days": int(lt) if lt is not None else None,
+                "conditions": str(parsed.get("conditions", "Standard")),
+                "confidence": round(min(1.0, max(0.0, conf)), 2),
+                "requires_manual_review": bool(conf < settings.REPLY_CONFIDENCE_THRESHOLD),
+                "extraction_method": "groq_structured_json",
+            }
     except Exception as e:
-        print(f"Claude structured parsing failed: {e}. Falling back to regex.")
+        logger.warning("Groq structured reply parser exception: %s. Using regex fallback.", e)
 
     return parse_supplier_reply_regex(reply_text)

@@ -4,6 +4,7 @@ from typing import AsyncGenerator
 from sqlalchemy import create_engine
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import NullPool
 
 from app.config import settings
 
@@ -12,6 +13,7 @@ async_engine = create_async_engine(
     settings.DATABASE_URL,
     echo=False,
     future=True,
+    poolclass=NullPool,
 )
 
 AsyncSessionLocal = async_sessionmaker(
@@ -54,3 +56,7 @@ def get_sync_db() -> Session:
         return db
     finally:
         pass
+
+
+# Alias for dependency injection in async route handlers
+get_db = get_async_db

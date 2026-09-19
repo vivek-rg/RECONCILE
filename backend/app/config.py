@@ -17,9 +17,16 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "sqlite+aiosqlite:///./reconcile.db"
     DATABASE_URL_SYNC: str = "sqlite:///./reconcile.db"
 
-    # LLM Settings (Claude)
-    ANTHROPIC_API_KEY: Optional[str] = None
-    ANTHROPIC_MODEL: str = "claude-3-5-sonnet-20241022"
+    # Supabase & PostgreSQL Settings
+    SUPABASE_URL: Optional[str] = "https://rktywbvyfeoigvesdxyb.supabase.co"
+    SUPABASE_ANON_KEY: Optional[str] = None
+    SUPABASE_SERVICE_ROLE_KEY: Optional[str] = None
+
+    # LLM Settings (Groq Multi-Key Rotation)
+    GROQ_KEY: Optional[str] = None
+    GROQ_KEY2: Optional[str] = None
+    GROQ_KEY3: Optional[str] = None
+    GROQ_MODEL: str = "openai/gpt-oss-120b"
 
     # Twilio WhatsApp
     TWILIO_ACCOUNT_SID: Optional[str] = None
@@ -45,7 +52,7 @@ class Settings(BaseSettings):
     REPLY_CONFIDENCE_THRESHOLD: float = 0.75
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=[".env", "../.env"],
         env_file_encoding="utf-8",
         extra="ignore"
     )

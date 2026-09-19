@@ -4,6 +4,7 @@ import pytest
 from datetime import datetime, timezone
 from app.db.session import SessionLocal
 from app.models.supplier import Supplier, Contract
+from app.models.product import Product
 from app.models.disruption_event import DisruptionEvent
 from app.models.recommendation import Recommendation
 from app.models.purchase_order import PurchaseOrder
@@ -21,7 +22,8 @@ def test_auto_proceed_policy_creates_po_draft_without_human():
     try:
         supp = db.query(Supplier).filter(Supplier.location == "Houston, TX").first()
         backup = db.query(Supplier).filter(Supplier.location == "Chicago, IL").first()
-        assert supp is not None and backup is not None
+        prod = db.query(Product).first()
+        assert supp is not None and backup is not None and prod is not None
 
         # Clean any contract flags on backup supplier
         contract = db.query(Contract).filter(Contract.supplier_id == backup.id).first()
@@ -51,7 +53,7 @@ def test_auto_proceed_policy_creates_po_draft_without_human():
                 "allocations": [
                     {
                         "purchase_order_id": "PO-TEST-1",
-                        "product_id": "PROD-PACK-1",
+                        "product_id": prod.id,
                         "supplier_id": backup.id,
                         "supplier_name": backup.name,
                         "allocated_quantity": 500.0,
@@ -106,6 +108,8 @@ def test_policy_blocks_high_savings_pending_approval():
     try:
         supp = db.query(Supplier).first()
         event = db.query(DisruptionEvent).first()
+        prod = db.query(Product).first()
+        assert supp is not None and event is not None and prod is not None
 
         # Clean any contract flags on test supplier to test high-savings rule
         contract = db.query(Contract).filter(Contract.supplier_id == supp.id).first()
@@ -122,7 +126,7 @@ def test_policy_blocks_high_savings_pending_approval():
                 "allocations": [
                     {
                         "purchase_order_id": "PO-TEST-HIGH",
-                        "product_id": "PROD-PACK-1",
+                        "product_id": prod.id,
                         "supplier_id": supp.id,
                         "supplier_name": supp.name,
                         "allocated_quantity": 4000.0,

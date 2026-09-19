@@ -29,9 +29,10 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      - DATABASE_URL=postgresql+asyncpg://reconcile_user:reconcile_secure_password@postgres:5432/reconcile_db
-      - DATABASE_URL_SYNC=postgresql://reconcile_user:reconcile_secure_password@postgres:5432/reconcile_db
-      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - GROQ_KEY=${GROQ_KEY:-}
+      - GROQ_KEY2=${GROQ_KEY2:-}
+      - GROQ_KEY3=${GROQ_KEY3:-}
+      - GROQ_MODEL=${GROQ_MODEL:-openai/gpt-oss-120b}
     ports:
       - "8000:8000"
     command: >
