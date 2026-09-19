@@ -31,6 +31,14 @@ class InvalidWorkflowTransitionError(ValueError):
 WorkflowEngineError = InvalidWorkflowTransitionError
 
 
+def _is_uuid(val: Any) -> bool:
+    try:
+        uuid.UUID(str(val))
+        return True
+    except (ValueError, AttributeError, TypeError):
+        return False
+
+
 class WorkflowEngine:
     """Deterministic state-machine validator and transition coordinator."""
 
@@ -42,7 +50,7 @@ class WorkflowEngine:
         "rfq": {
             "draft": {"sent", "cancelled"},
             "sent": {"responses_received", "cancelled"},
-            "responses_received": {"comparison", "negotiation", "cancelled"},
+            "responses_received": {"comparison", "negotiation", "awarded", "cancelled"},
             "comparison": {"negotiation", "awarded", "cancelled"},
             "negotiation": {"awarded", "cancelled"},
             "awarded": {"closed"},
@@ -51,7 +59,7 @@ class WorkflowEngine:
         },
         "quotation": {
             "draft": {"submitted"},
-            "submitted": {"under_review", "expired"},
+            "submitted": {"under_review", "accepted", "rejected", "expired"},
             "under_review": {"negotiation", "accepted", "rejected", "expired"},
             "negotiation": {"accepted", "rejected", "expired"},
             "accepted": set(),
@@ -59,15 +67,17 @@ class WorkflowEngine:
             "expired": set(),
         },
         "purchase_order": {
-            "pending_approval": {"approved", "cancelled"},
+            "pending_approval": {"approved", "cancelled", "rejected"},
             "approved": {"sent", "acknowledged", "cancelled"},
             "sent": {"acknowledged", "cancelled"},
             "acknowledged": {"in_transit", "cancelled"},
-            "in_transit": {"partially_delivered", "delivered"},
+            "in_transit": {"partially_delivered", "delivered", "delayed"},
+            "delayed": {"in_transit", "delivered"},
             "partially_delivered": {"delivered"},
             "delivered": {"closed"},
             "cancelled": set(),
             "closed": set(),
+            "rejected": set(),
         },
         "shipment": {
             "created": {"picked_up", "manifested"},
@@ -163,12 +173,32 @@ class WorkflowEngine:
         e_type = entity_type.lower().strip()
         t_state = target_state.lower().strip()
 
-        # Find current state from existing transition history or database entity
-        history = self.get_transition_history(e_type, entity_id)
-        if history:
-            current_state = history[-1]["to_state"]
-        else:
-            current_state = "draft" if e_type in ["rfq", "quotation"] else "pending_approval" if e_type in ["purchase_order", "po"] else "created" if e_type == "shipment" else "pending"
+        # Find current state from entity in database or transition history
+        entity_obj = None
+        current_state = None
+        if self.db and _is_uuid(entity_id):
+            if e_type == "rfq":
+                entity_obj = self.db.query(RFQ).filter(RFQ.id == entity_id).first()
+            elif e_type == "quotation":
+                entity_obj = self.db.query(Quotation).filter(Quotation.id == entity_id).first()
+            elif e_type in ["purchase_order", "po"]:
+                e_type = "purchase_order"
+                entity_obj = self.db.query(EnterprisePurchaseOrder).filter(EnterprisePurchaseOrder.id == entity_id).first()
+            elif e_type == "shipment":
+                entity_obj = self.db.query(Shipment).filter(Shipment.id == entity_id).first()
+            elif e_type in ["approval", "approval_request"]:
+                e_type = "approval"
+                entity_obj = self.db.query(ApprovalRequest).filter(ApprovalRequest.id == entity_id).first()
+
+            if entity_obj and hasattr(entity_obj, "status"):
+                current_state = entity_obj.status
+
+        if not current_state:
+            history = self.get_transition_history(e_type, entity_id)
+            if history:
+                current_state = history[-1]["to_state"]
+            else:
+                current_state = "draft" if e_type in ["rfq", "quotation"] else "pending_approval" if e_type in ["purchase_order", "po"] else "created" if e_type == "shipment" else "pending"
 
         if not self.is_valid_transition(e_type, current_state, t_state):
             allowed = self.TRANSITIONS.get(e_type, {}).get(current_state, set())
@@ -176,6 +206,12 @@ class WorkflowEngine:
                 f"Invalid workflow transition for {e_type.upper()} {entity_id}: "
                 f"Cannot advance from '{current_state}' to '{t_state}'. Allowed states: {sorted(list(allowed))}."
             )
+
+        # Mutate entity status
+        if entity_obj:
+            entity_obj.status = t_state
+            if e_type in ["purchase_order", "po"] and t_state == "approved":
+                entity_obj.approval_status = "approved"
 
         # Record history
         if self.db:

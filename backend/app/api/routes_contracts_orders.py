@@ -22,6 +22,7 @@ from app.models.enterprise import (
     Component,
     AuditEvent,
 )
+from app.services.workflow_engine import WorkflowEngine, InvalidWorkflowTransitionError
 
 
 router = APIRouter(prefix="", tags=["Contracts, Orders & Logistics"])
@@ -232,33 +233,31 @@ async def update_po_lifecycle(
     payload: POLifecycleUpdateRequest,
     db: AsyncSession = Depends(get_db),
 ):
-    """Advances purchase order status across the operational lifecycle."""
+    """Advances purchase order status strictly via the state-machine workflow engine."""
     po = await db.get(EnterprisePurchaseOrder, po_id)
     if not po:
         raise HTTPException(status_code=404, detail="Purchase order not found")
 
-    old_status = po.status
-    po.status = payload.new_status
-    if payload.new_status == "approved":
-        po.approval_status = "approved"
+    old_status = (po.status or "pending_approval").lower().strip()
+    target_status = payload.new_status.lower().strip()
+    if target_status == "issued":
+        target_status = "sent"
 
-    # Audit log
-    audit = AuditEvent(
-        id=str(uuid.uuid4()),
-        org_id=po.buyer_org_id,
-        actor=payload.user_name or "Procurement Lead",
-        actor_type="user",
-        action="po_lifecycle_transition",
-        entity_type="purchase_order",
-        entity_id=po.id,
-        old_values={"status": old_status},
-        new_values={"status": payload.new_status},
-        reason=payload.reason or "Lifecycle stage advanced",
-        correlation_id=f"po-lifecycle-{po.po_number}",
-    )
-    db.add(audit)
+    try:
+        await WorkflowEngine.transition(
+            db=db,
+            entity_type="purchase_order",
+            entity_id=po.id,
+            target_state=target_status,
+            actor_id=payload.user_id,
+            actor_name=payload.user_name or "Procurement Lead",
+            actor_role="supply_chain_manager",
+            org_id=po.buyer_org_id,
+            reason=payload.reason or "PO lifecycle stage advanced",
+        )
+    except InvalidWorkflowTransitionError as err:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(err))
 
-    await db.commit()
     await db.refresh(po)
 
     return {

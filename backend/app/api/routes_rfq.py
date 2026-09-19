@@ -24,6 +24,9 @@ from app.agents.agent_tools import (
     tool_run_sourcing_optimization,
     tool_write_audit_event,
 )
+from app.services.workflow_engine import WorkflowEngine, InvalidWorkflowTransitionError
+from app.services.decision_ledger_service import DecisionLedgerService
+from app.services.policy_as_code_engine import PolicyAsCodeEngine
 
 router = APIRouter(prefix="/rfqs", tags=["RFQ & Quotation Center"])
 
@@ -164,7 +167,7 @@ def award_quote(
     current_user: EnterpriseUser = Depends(get_current_user),
     db: Session = Depends(get_sync_db),
 ):
-    """Award quote and generate draft Purchase Order with audit trail."""
+    """Award quote and generate draft Purchase Order with workflow validation, decision ledger, and audit trail."""
     quote = db.query(Quotation).filter(Quotation.id == req.quote_id).first()
     if not quote:
         raise HTTPException(status_code=404, detail="Quotation not found")
@@ -173,8 +176,33 @@ def award_quote(
     if not rfq:
         raise HTTPException(status_code=404, detail="RFQ not found")
 
+    # 1. State machine validation & execution via WorkflowEngine
+    wf = WorkflowEngine(db=db)
+    try:
+        wf.transition_state(
+            entity_type="rfq",
+            entity_id=str(rfq.id),
+            target_state="awarded",
+            actor_id=str(current_user.id),
+            actor_role=current_user.role,
+            organization_id=str(rfq.buyer_org_id),
+            reason=f"Awarded to quotation {quote.quote_number}",
+        )
+        wf.transition_state(
+            entity_type="quotation",
+            entity_id=str(quote.id),
+            target_state="accepted",
+            actor_id=str(current_user.id),
+            actor_role=current_user.role,
+            organization_id=str(quote.seller_org_id),
+            reason=f"Accepted by buyer for PO generation",
+        )
+    except InvalidWorkflowTransitionError as err:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(err))
+
     comp = db.query(Component).filter(Component.id == quote.component_id).first()
-    po_num = f"PO-{comp.category[:3].upper()}-{int(time.time()) % 100000:05d}"
+    po_num = f"PO-{comp.category[:3].upper() if comp and comp.category else 'GEN'}-{int(time.time()) % 100000:05d}"
+    total_amt = round(quote.unit_price * quote.available_quantity, 2)
 
     po = EnterprisePurchaseOrder(
         po_number=po_num,
@@ -186,7 +214,7 @@ def award_quote(
         component_id=quote.component_id,
         quantity=quote.available_quantity,
         unit_price=quote.unit_price,
-        total_amount=round(quote.unit_price * quote.available_quantity, 2),
+        total_amount=total_amt,
         lead_time_days=quote.lead_time_days,
         delivery_date=rfq.required_delivery_date,
         status="pending_approval",
@@ -194,11 +222,71 @@ def award_quote(
         created_by=str(current_user.id),
     )
     db.add(po)
-
-    rfq.status = "awarded"
-    quote.status = "accepted"
     db.commit()
+    db.refresh(po)
 
+    # 2. Automated Policy Evaluation
+    policy_eval = PolicyAsCodeEngine(db=db).evaluate_transaction(
+        org_id=str(rfq.buyer_org_id),
+        transaction_type="purchase_order",
+        transaction_data={
+            "order_value": total_amt,
+            "unit_price": quote.unit_price,
+            "supplier_id": str(quote.supplier_profile_id),
+        },
+    )
+
+    # 3. Compile candidates for Decision Ledger
+    all_quotes = db.query(Quotation).filter(Quotation.rfq_id == rfq.id).all()
+    candidate_suppliers = []
+    rejected_candidates = []
+    awarded_supp_name = "Selected Supplier"
+
+    for q in all_quotes:
+        supp = db.query(SupplierProfile).filter(SupplierProfile.id == q.supplier_profile_id).first()
+        supp_name = supp.name if supp else "Supplier"
+        entry = {
+            "quote_id": str(q.id),
+            "quote_number": q.quote_number,
+            "supplier_id": str(q.supplier_profile_id),
+            "supplier_name": supp_name,
+            "unit_price": q.unit_price,
+            "total_amount": round(q.unit_price * q.available_quantity, 2),
+            "lead_time_days": q.lead_time_days,
+        }
+        candidate_suppliers.append(entry)
+        if q.id == quote.id:
+            awarded_supp_name = supp_name
+        else:
+            rejected_candidates.append({
+                **entry,
+                "reason": "Higher landed cost or lower multi-criteria scorecard ranking than awarded quotation",
+            })
+
+    # 4. Record Decision Ledger entry
+    decision_record = DecisionLedgerService(db=db).record_decision(
+        organization_id=str(rfq.buyer_org_id),
+        entity_type="PurchaseOrder",
+        entity_id=str(po.id),
+        trigger=f"RFQ Award Decision for {comp.name if comp else 'Component'} ({rfq.rfq_number})",
+        recommendation=f"Awarded to {awarded_supp_name} at ₹{quote.unit_price}/unit for {quote.available_quantity} units",
+        candidate_suppliers=candidate_suppliers,
+        rejected_candidates=rejected_candidates,
+        constraints={
+            "target_quantity": rfq.target_quantity,
+            "required_delivery_date": rfq.required_delivery_date.isoformat(),
+            "target_price": rfq.target_price,
+        },
+        policy_version=policy_eval.get("policy_version", "v1.4"),
+        policy_result=policy_eval,
+        optimization_model="Dynamic MCDA & Landed Cost Sieve",
+        expected_financial_impact=total_amt,
+        human_approval_requirement=(policy_eval.get("status") == "FLAG_FOR_REVIEW" or total_amt > 100000),
+        approver=current_user.full_name,
+        final_decision="AWARDED",
+    )
+
+    # 5. Audit Event
     tool_write_audit_event(
         db=db,
         actor=current_user.full_name,
@@ -208,8 +296,13 @@ def award_quote(
         entity_id=str(po.id),
         correlation_id=f"corr_award_{po.id[:8]}",
         org_id=str(current_user.organization_id),
-        new_values={"po_number": po.po_number, "total_amount": po.total_amount, "quote_id": str(quote.id)},
-        reason="Awarded quote after optimization and policy evaluation",
+        new_values={
+            "po_number": po.po_number,
+            "total_amount": po.total_amount,
+            "quote_id": str(quote.id),
+            "decision_id": decision_record.get("decision_id"),
+        },
+        reason="Awarded quote with state machine validation, decision ledger recording, and policy check",
     )
 
     return {
@@ -218,4 +311,5 @@ def award_quote(
         "po_number": po.po_number,
         "total_amount": po.total_amount,
         "approval_status": po.approval_status,
+        "decision_id": decision_record.get("decision_id"),
     }

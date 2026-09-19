@@ -91,9 +91,6 @@ class DigitalTwinSimulator:
         if not suppliers:
             return asdict(self._empty_result(scenario_type))
 
-        target_supp = next((s for s in suppliers if s.id == target_supplier_id), suppliers[0])
-        target_comp = next((c for c in components if c.id == target_component_id), components[0] if components else None)
-
         # Baseline Current State
         current_allocations = []
         base_spend = 0.0
@@ -116,6 +113,15 @@ class DigitalTwinSimulator:
                     "total_cost": round(cost, 2),
                     "lead_time_days": sp.lead_time_days,
                 })
+
+        # Select target_supp that has active allocations
+        allocated_supplier_ids = {a["supplier_id"] for a in current_allocations}
+        if target_supplier_id and target_supplier_id in allocated_supplier_ids:
+            target_supp = next((s for s in suppliers if s.id == target_supplier_id), suppliers[0])
+        else:
+            target_supp = next((s for s in suppliers if s.id in allocated_supplier_ids), suppliers[0])
+
+        target_comp = next((c for c in components if c.id == target_component_id), components[0] if components else None)
 
         avg_lead_time = weighted_lead_time / max(total_units, 1.0)
         avg_cost = base_spend / max(total_units, 1.0)
