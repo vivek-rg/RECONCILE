@@ -64,6 +64,11 @@ from app.models.enterprise import (
     SupplierPerformanceRecord,
     SupplierOnboardingRequest,
     EnterpriseDocument,
+    DecisionLedger,
+    PolicyDefinition,
+    FinancialReconciliationRecord,
+    ProductionLine,
+    CustomerOrder,
 )
 
 from app.auth.security import hash_password
@@ -76,6 +81,10 @@ def seed_enterprise_data(db: Session) -> None:
     print("Seeding RECONCILE Enterprise Organizations & Multi-Tenant Data...")
 
     # 1. Clean existing enterprise records if needed
+    db.query(FinancialReconciliationRecord).delete()
+    db.query(DecisionLedger).delete()
+    db.query(CustomerOrder).delete()
+    db.query(ProductionLine).delete()
     db.query(Shipment).delete()
     db.query(EnterpriseDocument).delete()
     db.query(EnterpriseContract).delete()
@@ -1073,6 +1082,129 @@ def seed_enterprise_data(db: Session) -> None:
         ),
     ]
     db.add_all(docs)
+    db.commit()
+
+    # 18. Production Lines (Factory SCM Risk Graph)
+    lines = [
+        ProductionLine(
+            org_id=buyer_org.id,
+            name="Apex Flagship Line Alpha (Bengaluru Plant)",
+            line_code="LINE-ALPHA-01",
+            component_id=comp_display.id,
+            daily_consumption_units=4000.0,
+            status="operational",
+        ),
+        ProductionLine(
+            org_id=buyer_org.id,
+            name="Apex High-End Assembly Line Beta",
+            line_code="LINE-BETA-02",
+            component_id=comp_ram.id,
+            daily_consumption_units=3500.0,
+            status="operational",
+        ),
+        ProductionLine(
+            org_id=buyer_org.id,
+            name="Apex Imaging Integration Cell",
+            line_code="CELL-CAM-03",
+            component_id=comp_camera.id,
+            daily_consumption_units=2500.0,
+            status="operational",
+        ),
+    ]
+    db.add_all(lines)
+    db.commit()
+
+    # 19. Customer Orders (Finished Goods Demand Commitments)
+    orders = [
+        CustomerOrder(
+            org_id=buyer_org.id,
+            customer_name="Reliance Retail Ltd.",
+            order_number="ORD-REL-2026-9912",
+            component_id=comp_display.id,
+            committed_units=50000.0,
+            delivery_deadline=datetime.now(timezone.utc) + timedelta(days=21),
+            financial_value=18500000.0,
+            status="confirmed",
+        ),
+        CustomerOrder(
+            org_id=buyer_org.id,
+            customer_name="Croma Electronics India",
+            order_number="ORD-CRM-2026-3341",
+            component_id=comp_ram.id,
+            committed_units=30000.0,
+            delivery_deadline=datetime.now(timezone.utc) + timedelta(days=28),
+            financial_value=12200000.0,
+            status="confirmed",
+        ),
+    ]
+    db.add_all(orders)
+    db.commit()
+
+    # 20. Procurement Decision Ledger Entry (Flagship explainable decision)
+    supp_b = supp_map.get("Micronix Semiconductor Ltd.", list(supp_map.values())[0])
+    ledger_entry = DecisionLedger(
+        decision_id="DEC-2026-00491",
+        organization_id=buyer_org.id,
+        entity_type="sourcing_award",
+        entity_id=comp_ram.id,
+        trigger="RFQ-2026-0089 Multi-Source Evaluation & MCDA Optimization",
+        input_dataset_references={
+            "quotation_matrix": {"version": "v3", "records": 3},
+            "supplier_scorecard": {"version": "2026-Q3", "suppliers": ["Micronix", "Lumina", "OptiCore"]},
+        },
+        data_timestamps={"rfq_close": "2026-09-18T10:00:00Z", "quote_expiry": "2026-10-18T00:00:00Z"},
+        data_freshness={"status": "current", "last_verified": "2026-09-18T10:00:00Z"},
+        candidate_suppliers=[
+            {"supplier_id": supp_b.id, "name": supp_b.name, "quoted_price": 440.0, "score": 0.94},
+            {"supplier_id": "supp_c", "name": "SiliconFlow Memory", "quoted_price": 465.0, "score": 0.88},
+        ],
+        rejected_candidates=[
+            {"supplier_id": "supp_c", "name": "SiliconFlow Memory", "reason": "Higher quoted unit cost (+₹25/unit) and lower OTIF reliability (91%)."},
+        ],
+        rejection_reasons=["Higher quoted unit cost (+₹25/unit)", "Lower historical OTIF reliability (91% vs 97%)"],
+        constraints={
+            "max_lead_time_days": 10,
+            "min_supplier_reliability": 0.90,
+            "max_acceptable_price": 480.0,
+        },
+        policy_version="v1.4",
+        policy_result={
+            "rules_checked": 6,
+            "violations": 0,
+            "requires_human_approval": False,
+        },
+        optimization_model="MCDA TOPSIS + Simplex LP Sourcing Allocation",
+        optimization_parameters={"risk_penalty_weight": 0.40, "switching_cost_per_new_supplier": 50000.0},
+        optimization_output={"primary_allocation_units": 40000.0, "supplier_awarded": supp_b.name},
+        recommendation=f"Award 40,000 units of LPDDR5X RAM to {supp_b.name} at ₹440/unit.",
+        expected_financial_impact=17600000.0,
+        expected_operational_impact={"summary": "100% on-time assembly coverage for Apex Pro 16 production schedule."},
+        human_approval_requirement=False,
+        approver=users[0].full_name,
+        final_decision="AWARDED",
+        execution_result={"status": "SUCCESS", "detail": "PO-2026-00491 generated and transmitted via EDI 850."},
+    )
+    db.add(ledger_entry)
+    db.commit()
+
+    # 21. Financial Reconciliation Record (4-Way Commercial Match)
+    rec_entry = FinancialReconciliationRecord(
+        reconciliation_id="REC-2026-001",
+        organization_id=buyer_org.id,
+        invoice_number="INV-MICRONIX-8819",
+        quoted_amount=17600000.0,
+        po_amount=17600000.0,
+        actual_invoiced_amount=17600000.0,
+        unit_price_variance=0.0,
+        freight_variance=0.0,
+        tax_variance=0.0,
+        quantity_variance=0.0,
+        net_landed_variance=0.0,
+        variance_explanation="Exact 4-way match cleared across quote, PO, shipment receipt, and invoice.",
+        status="CLEARED",
+        reconciled_at=datetime.now(timezone.utc),
+    )
+    db.add(rec_entry)
     db.commit()
 
     print("Enterprise Mobile Manufacturing Full Dataset Seeded Successfully.")

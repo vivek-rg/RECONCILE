@@ -15,6 +15,12 @@ import { SellerWorkspaceView } from './views/SellerWorkspaceView';
 import { AgentActivityView } from './views/AgentActivityView';
 import { SupplierScorecardView } from './views/SupplierScorecardView';
 import { ContractsOrdersView } from './views/ContractsOrdersView';
+import { DecisionLedgerView } from './views/DecisionLedgerView';
+import { RiskGraphView } from './views/RiskGraphView';
+import { OperationsCenterView } from './views/OperationsCenterView';
+import { AiGovernanceView } from './views/AiGovernanceView';
+import { FinancialReconciliationView } from './views/FinancialReconciliationView';
+import { DataQualityView } from './views/DataQualityView';
 import { CommandPalette } from './components/CommandPalette';
 import { AiCopilotModal } from './components/AiCopilotModal';
 import { BulkOperationsModal } from './components/BulkOperationsModal';
@@ -189,6 +195,36 @@ const AppContent: React.FC = () => {
           {/* Enterprise Contracts, POs & Logistics */}
           {activeTab === 'contracts-orders' && (
             <ContractsOrdersView orgId={activeOrgId} />
+          )}
+
+          {/* Decision Ledger & Explainability Timeline */}
+          {activeTab === 'decision-ledger' && (
+            <DecisionLedgerView />
+          )}
+
+          {/* Multi-Tier Risk Dependency Graph */}
+          {activeTab === 'risk-graph' && (
+            <RiskGraphView />
+          )}
+
+          {/* 4-Way Financial Commercial Reconciliation */}
+          {activeTab === 'reconciliation' && (
+            <FinancialReconciliationView />
+          )}
+
+          {/* Operations & Distributed Lifecycle Telemetry */}
+          {activeTab === 'operations' && (
+            <OperationsCenterView />
+          )}
+
+          {/* Autonomous AI Governance Fleet */}
+          {activeTab === 'ai-governance' && (
+            <AiGovernanceView />
+          )}
+
+          {/* Master Data Quality & Integrity Engine */}
+          {activeTab === 'data-quality' && (
+            <DataQualityView />
           )}
 
           {/* Commercial Negotiations */}

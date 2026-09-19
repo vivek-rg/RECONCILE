@@ -8,6 +8,7 @@ from typing import Dict, Any, List, Optional
 from pydantic import BaseModel, Field
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 from sqlalchemy import select
 
 from app.db.session import get_async_db, get_sync_db
@@ -191,3 +192,29 @@ async def simulate_whatif_scenario(
         )
     finally:
         sync_db.close()
+
+
+class DigitalTwinSimulationRequest(BaseModel):
+    scenario_type: str = Field("price_shock", description="e.g. 'price_shock', 'supplier_failure', 'lead_time_increase', 'freight_increase'")
+    target_supplier_id: Optional[str] = None
+    target_component_id: Optional[str] = None
+    magnitude_pct: float = Field(15.0, description="Percentage shock magnitude (e.g. +15% price increase)")
+    lead_time_added_days: int = Field(14, description="Additional days of delay")
+
+
+@router.post("/whatif/digital-twin")
+def run_digital_twin_simulation(
+    payload: DigitalTwinSimulationRequest,
+    db: Session = Depends(get_sync_db),
+):
+    """Executes a 3-phase deterministic digital twin simulation: CURRENT_STATE -> SCENARIO -> OPTIMIZED_STATE."""
+    from app.services.digital_twin_simulator import DigitalTwinSimulator
+    simulator = DigitalTwinSimulator(db)
+    return simulator.run_simulation(
+        scenario_type=payload.scenario_type,
+        target_supplier_id=payload.target_supplier_id,
+        target_component_id=payload.target_component_id,
+        magnitude_pct=payload.magnitude_pct,
+        lead_time_added_days=payload.lead_time_added_days,
+    )
+

@@ -53,11 +53,12 @@ def test_webhook_price_update_and_event():
     """Verify webhook processing updates supplier_products and creates price_shock event."""
     db = SessionLocal()
     try:
-        supplier = db.query(Supplier).first()
+        sp = db.query(SupplierProduct).first()
+        assert sp is not None
+        supplier = db.query(Supplier).filter(Supplier.id == sp.supplier_id).first()
         assert supplier is not None
 
         # Fetch original price
-        sp = db.query(SupplierProduct).filter(SupplierProduct.supplier_id == supplier.id).first()
         orig_price = sp.price
 
         payload = {

@@ -22,6 +22,14 @@ from app.api.routes_quotation_mgmt import router as quotation_mgmt_router
 from app.api.routes_supplier_scorecard import router as supplier_scorecard_router
 from app.api.routes_contracts_orders import router as contracts_orders_router
 from app.api.routes_copilot import router as copilot_router
+from app.api.routes_decision_ledger import router as decision_ledger_router
+from app.api.routes_workflow import router as workflow_router
+from app.api.routes_policy_engine import router as policy_engine_router
+from app.api.routes_risk_graph import router as risk_graph_router
+from app.api.routes_observability import router as observability_router
+from app.api.routes_governance import router as governance_router
+from app.api.routes_reconciliation import router as reconciliation_router
+from app.api.routes_data_quality import router as data_quality_router
 
 app = FastAPI(
     title="RECONCILE Enterprise Platform",
@@ -52,6 +60,14 @@ app.include_router(quotation_mgmt_router, prefix=settings.API_V1_STR, tags=["Quo
 app.include_router(supplier_scorecard_router, prefix=settings.API_V1_STR, tags=["Supplier Scorecards & Intelligence"])
 app.include_router(contracts_orders_router, prefix=settings.API_V1_STR, tags=["Contracts, Orders & Logistics"])
 app.include_router(copilot_router, prefix=settings.API_V1_STR, tags=["AI Copilot & Operations Hub"])
+app.include_router(decision_ledger_router, prefix=settings.API_V1_STR, tags=["Procurement Decision Ledger & Explainability"])
+app.include_router(workflow_router, prefix=settings.API_V1_STR, tags=["State-Machine Workflow Engine"])
+app.include_router(policy_engine_router, prefix=settings.API_V1_STR, tags=["Policy-as-Code Engine v1.4"])
+app.include_router(risk_graph_engine_router := risk_graph_router, prefix=settings.API_V1_STR, tags=["Multi-Tier Procurement Risk Graph"])
+app.include_router(observability_router, prefix=settings.API_V1_STR, tags=["Operations Center & Observability"])
+app.include_router(governance_router, prefix=settings.API_V1_STR, tags=["AI Governance Center & Agent Permissions"])
+app.include_router(reconciliation_router, prefix=settings.API_V1_STR, tags=["4-Way Commercial Financial Reconciliation"])
+app.include_router(data_quality_router, prefix=settings.API_V1_STR, tags=["Data Quality Engine"])
 app.include_router(suppliers_router, prefix=settings.API_V1_STR, tags=["Suppliers & Products"])
 app.include_router(dashboard_router, prefix=settings.API_V1_STR, tags=["Executive Dashboard"])
 app.include_router(events_router, prefix=settings.API_V1_STR, tags=["Disruption Events & Signal Ingestion"])

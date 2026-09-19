@@ -353,6 +353,7 @@ class GroqProvider:
 
 # Singleton instance
 groq_provider = GroqProvider()
+groq_client = groq_provider
 
 
 def get_groq_provider() -> GroqProvider:

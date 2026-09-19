@@ -106,7 +106,12 @@ def test_policy_blocks_high_savings_pending_approval():
     """Verify high savings above threshold is blocked pending explicit human approval."""
     db = SessionLocal()
     try:
-        supp = db.query(Supplier).first()
+        supp = db.query(Supplier).filter(Supplier.data_provenance == "synthetic").first()
+        if not supp:
+            supp = db.query(Supplier).first()
+            if supp:
+                supp.data_provenance = "synthetic"
+                db.commit()
         event = db.query(DisruptionEvent).first()
         prod = db.query(Product).first()
         assert supp is not None and event is not None and prod is not None

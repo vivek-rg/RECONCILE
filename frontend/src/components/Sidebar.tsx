@@ -14,6 +14,12 @@ import {
   Package,
   Target,
   FileCheck,
+  BookOpen,
+  Network,
+  Server,
+  Bot,
+  Receipt,
+  Database,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -31,7 +37,13 @@ export type TabType =
   | 'suppliers'
   | 'seller-workspace'
   | 'scorecards'
-  | 'contracts-orders';
+  | 'contracts-orders'
+  | 'decision-ledger'
+  | 'risk-graph'
+  | 'operations'
+  | 'ai-governance'
+  | 'reconciliation'
+  | 'data-quality';
 
 interface NavItem {
   id: TabType;
@@ -54,9 +66,15 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, pendi
     { id: 'components', label: 'Component Intelligence', icon: Layers },
     { id: 'rfqs', label: 'RFQ & Quote Matrix', icon: Send },
     { id: 'scorecards', label: 'Scorecards & MCDA', icon: Target },
+    { id: 'decision-ledger', label: 'Decision Ledger', icon: BookOpen },
+    { id: 'risk-graph', label: 'Risk Dependency Graph', icon: Network },
     { id: 'contracts-orders', label: 'Contracts & Operations', icon: FileCheck },
+    { id: 'reconciliation', label: '4-Way Reconciliation', icon: Receipt },
     { id: 'negotiations', label: 'Negotiation Center', icon: MessageSquare },
     { id: 'agent-activity', label: 'Agent Activity Center', icon: Activity },
+    { id: 'operations', label: 'Operations & Traces', icon: Server },
+    { id: 'ai-governance', label: 'AI Fleet Governance', icon: Bot },
+    { id: 'data-quality', label: 'Master Data Quality', icon: Database },
     { id: 'dashboard', label: 'Executive Dashboard', icon: LayoutDashboard },
     { id: 'simulator', label: 'Scenario Simulator', icon: Cpu },
     { id: 'recommendations', label: 'AI Recommendations', icon: Sparkles },
@@ -78,6 +96,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, pendi
     { id: 'negotiations', label: 'Commercial Negotiations', icon: MessageSquare },
     { id: 'scorecards', label: 'Performance Scorecards', icon: Target },
     { id: 'agent-activity', label: 'Seller Agent Activity', icon: Activity },
+    { id: 'operations', label: 'Operations & Telemetry', icon: Server },
     { id: 'audit', label: 'Governance & Audit', icon: History },
   ];
 

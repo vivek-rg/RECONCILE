@@ -271,4 +271,90 @@ export const api = {
     }),
   getReportExportUrl: (reportType: string, orgId: string) =>
     `/api/v1/copilot/reports/export?report_type=${reportType}&org_id=${orgId}`,
+
+  // ==========================================
+  // Enterprise Transformation Platform APIs
+  // ==========================================
+
+  // Decision Ledger & Explainability
+  getDecisionLedgerList: (limit = 50) =>
+    fetchJson<import('../types').DecisionLedgerItem[]>(`/decision-ledger/list?limit=${limit}`),
+  getDecisionDetail: (decisionId: string) =>
+    fetchJson<import('../types').DecisionLedgerItem>(`/decision-ledger/${decisionId}`),
+  getDecisionTimeline: (decisionId: string) =>
+    fetchJson<import('../types').DecisionTimelineResponse>(`/decision-ledger/${decisionId}/timeline`),
+  getDecisionTradeOffs: (decisionId: string) =>
+    fetchJson<import('../types').TradeOffAnalysisResponse>(`/decision-ledger/${decisionId}/trade-offs`),
+
+  // State-Machine Workflow Engine
+  transitionWorkflowState: (data: import('../types').WorkflowTransitionRequest) =>
+    fetchJson<any>('/workflow/transition', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  getWorkflowHistory: (entityType: string, entityId: string) =>
+    fetchJson<import('../types').WorkflowHistoryResponse>(`/workflow/history/${entityType}/${entityId}`),
+
+  // Policy-as-Code Engine v1.4
+  getPolicyDefinitions: () =>
+    fetchJson<{ active_policies: import('../types').PolicyDefinitionItem[]; policy_engine_version: string; evaluation_mode: string }>('/policies/definitions'),
+  simulatePolicy: (context: Record<string, any>, policyVersion = 'v1.4') =>
+    fetchJson<import('../types').PolicySimulationResponse>('/policies/simulate', {
+      method: 'POST',
+      body: JSON.stringify({ policy_version: policyVersion, context }),
+    }),
+  evaluatePolicy: (context: Record<string, any>) =>
+    fetchJson<any>('/policies/evaluate', {
+      method: 'POST',
+      body: JSON.stringify({ context }),
+    }),
+
+  // Multi-Tier Procurement Risk Graph
+  getRiskGraphTopology: () =>
+    fetchJson<import('../types').RiskGraphTopologyResponse>('/risk-graph/topology'),
+  simulateRiskDisruption: (supplierId: string) =>
+    fetchJson<import('../types').DisruptionSimulationResponse>('/risk-graph/simulate-disruption', {
+      method: 'POST',
+      body: JSON.stringify({ supplier_id: supplierId }),
+    }),
+
+  // Operations Center & Observability
+  getObservabilityMetrics: () =>
+    fetchJson<import('../types').SystemObservabilityMetrics>('/observability/metrics'),
+  getLifecycleTrace: (traceId: string) =>
+    fetchJson<import('../types').LifecycleTraceResponse>(`/observability/trace/${encodeURIComponent(traceId)}`),
+
+  // AI Governance Center
+  getAgentGovernanceRegistry: () =>
+    fetchJson<import('../types').AgentGovernanceRegistryResponse>('/governance/agents'),
+  checkAgentAction: (agentId: string, actionName: string, parameters?: Record<string, any>) =>
+    fetchJson<import('../types').AgentActionCheckResponse>('/governance/check-action', {
+      method: 'POST',
+      body: JSON.stringify({ agent_id: agentId, action_name: actionName, parameters }),
+    }),
+
+  // 4-Way Financial Commercial Reconciliation
+  executeReconciliation: (data: any) =>
+    fetchJson<any>('/reconciliation/execute', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  getReconciliationList: (limit = 50) =>
+    fetchJson<import('../types').FinancialReconciliationRecordItem[]>(`/reconciliation/list?limit=${limit}`),
+
+  // Data Quality Engine
+  runDataQualityAudit: () =>
+    fetchJson<import('../types').DataQualityAuditResponse>('/data-quality/audit', {
+      method: 'POST',
+    }),
+  getDataQualitySummary: () =>
+    fetchJson<import('../types').DataQualityAuditResponse>('/data-quality/summary'),
+
+  // Digital Twin Multi-Scenario Simulator
+  runDigitalTwinSimulation: (data: { scenario_type: string; target_supplier_id?: string; target_component_id?: string; magnitude_pct?: number; lead_time_added_days?: number }) =>
+    fetchJson<import('../types').DigitalTwinSimulationResponse>('/whatif/digital-twin', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
 };
+

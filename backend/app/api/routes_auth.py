@@ -65,6 +65,20 @@ def get_current_user(
     return user
 
 
+def get_current_user_context(
+    user: EnterpriseUser = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """Provides validated user context dictionary including organization_id and role."""
+    return {
+        "user_id": user.id,
+        "email": user.email,
+        "organization_id": user.organization_id,
+        "role": user.role,
+        "department": user.department,
+    }
+
+
+
 @router.post("/login", response_model=LoginResponse)
 def login(creds: LoginRequest, db: Session = Depends(get_sync_db)):
     """Authenticate user with email and password and return scoped JWT token."""

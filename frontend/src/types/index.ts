@@ -578,3 +578,333 @@ export interface BulkImportPreviewResponse {
   preview_rows: Record<string, any>[];
 }
 
+// ==========================================
+// Enterprise Decision Ledger & Explainability
+// ==========================================
+
+export interface DecisionLedgerItem {
+  decision_id: string;
+  entity_type: string;
+  entity_id: string;
+  trigger: string;
+  recommendation: string;
+  final_decision: string;
+  expected_financial_impact: number;
+  policy_version: string;
+  created_at: string;
+  candidate_suppliers?: any[];
+  rejected_candidates?: any[];
+  rejection_reasons?: string[];
+  constraints?: Record<string, any>;
+  optimization_model?: string;
+  optimization_output?: Record<string, any>;
+  human_approval_requirement?: boolean;
+  approver?: string;
+}
+
+export interface DecisionTimelineEvent {
+  stage: string;
+  title: string;
+  desc: string;
+  status: string;
+}
+
+export interface DecisionTimelineResponse {
+  decision_id: string;
+  timeline_events: DecisionTimelineEvent[];
+  why_chosen_summary: string;
+}
+
+export interface TradeOffAnalysisResponse {
+  decision_id: string;
+  selected_candidate: Record<string, any>;
+  rejected_candidates: any[];
+  rejection_reasons: string[];
+  constraints_applied: Record<string, any>;
+}
+
+// ==========================================
+// State-Machine Workflow
+// ==========================================
+
+export interface WorkflowTransitionRequest {
+  entity_type: string;
+  entity_id: string;
+  target_state: string;
+  reason?: string;
+  execution_payload?: Record<string, any>;
+}
+
+export interface WorkflowHistoryItem {
+  id: string;
+  from_state: string;
+  to_state: string;
+  actor_id?: string;
+  actor_name: string;
+  actor_role: string;
+  reason?: string;
+  created_at: string;
+}
+
+export interface WorkflowHistoryResponse {
+  entity_type: string;
+  entity_id: string;
+  transitions: WorkflowHistoryItem[];
+  total_transitions: number;
+}
+
+// ==========================================
+// Policy-as-Code Engine
+// ==========================================
+
+export interface PolicyDefinitionItem {
+  policy_id: string;
+  version: string;
+  name: string;
+  description: string;
+  conditions_json: any[];
+  actions_json: any[];
+  severity: string;
+}
+
+export interface PolicySimulationResponse {
+  simulation_status: 'APPROVED' | 'REQUIRES_EXECUTIVE_APPROVAL' | 'BLOCKED';
+  policy_version: string;
+  is_approved: boolean;
+  requires_human_approval: boolean;
+  triggered_actions: any[];
+  tested_context: Record<string, any>;
+  simulation_note: string;
+}
+
+// ==========================================
+// Multi-Tier Procurement Risk Graph
+// ==========================================
+
+export interface RiskGraphNode {
+  id: string;
+  entity_id: string;
+  type: 'supplier' | 'component' | 'purchase_order' | 'production_line' | 'customer_order';
+  label: string;
+  tier?: string;
+  reliability?: number;
+  category?: string;
+  inventory?: number;
+  amount?: number;
+  status?: string;
+  daily_burn?: number;
+  value?: number;
+}
+
+export interface RiskGraphLink {
+  source: string;
+  target: string;
+  relationship: string;
+}
+
+export interface RiskGraphTopologyResponse {
+  nodes: RiskGraphNode[];
+  links: RiskGraphLink[];
+  summary: {
+    total_nodes: number;
+    total_edges: number;
+    suppliers_count: number;
+    components_count: number;
+    purchase_orders_count: number;
+    production_lines_count: number;
+    customer_orders_count: number;
+  };
+}
+
+export interface DisruptionSimulationResponse {
+  disrupted_supplier_id: string;
+  disrupted_supplier_name: string;
+  disruption_duration_days: number;
+  affected_components: { id: string; name: string; on_hand: number }[];
+  affected_purchase_orders: { po_number: string; amount: number }[];
+  affected_production_lines: { id: string; name: string; daily_burn: number }[];
+  affected_customer_orders: { order_number: string; customer: string; value: number }[];
+  financial_exposure: {
+    delayed_po_value: number;
+    at_risk_revenue: number;
+    estimated_switching_cost: number;
+  };
+  alternative_suppliers: { id: string; name: string; reliability: number }[];
+  recommended_mitigation: string;
+}
+
+// ==========================================
+// Operations Center & Observability
+// ==========================================
+
+export interface SystemObservabilityMetrics {
+  timestamp: string;
+  database: {
+    status: string;
+    latency_ms: number;
+    engine: string;
+    connection_pool: string;
+  };
+  llm_provider: {
+    provider: string;
+    primary_model: string;
+    keys_configured: number;
+    circuit_breaker: string;
+    total_requests: number;
+    active_cooldowns: number;
+    rate_limit_errors_429: number;
+  };
+  workflow_engine: {
+    total_state_transitions: number;
+    domain_events_published: number;
+    failed_events_queue: number;
+    queue_depth: number;
+    retry_policy: string;
+  };
+  enterprise_adapters: {
+    system_name: string;
+    adapter_version: string;
+    protocol: string;
+    is_connected: boolean;
+    latency_ms: number;
+    last_sync_time: string;
+    endpoint_url: string;
+    circuit_breaker_status: string;
+  }[];
+  provenance_note: string;
+}
+
+export interface LifecycleTraceStage {
+  stage: string;
+  actor: string;
+  timestamp: string;
+  status: string;
+  details: Record<string, any>;
+}
+
+export interface LifecycleTraceResponse {
+  trace_id: string;
+  stages: LifecycleTraceStage[];
+  total_stages: number;
+  status: string;
+}
+
+// ==========================================
+// AI Governance
+// ==========================================
+
+export interface AgentGovernanceFleetItem {
+  agent_id: string;
+  agent_name: string;
+  purpose: string;
+  model: string;
+  model_version: string;
+  governance_tier: string;
+  allowed_tools: string[];
+  blocked_operations: string[];
+  action_matrix: Record<string, 'AUTONOMOUS' | 'REQUIRES_APPROVAL' | 'BLOCKED'>;
+  telemetry: {
+    token_usage_total: number;
+    avg_latency_ms: number;
+    tool_calls_count: number;
+    policy_violations_prevented: number;
+    human_overrides: number;
+    status: string;
+  };
+}
+
+export interface AgentGovernanceRegistryResponse {
+  fleet: AgentGovernanceFleetItem[];
+  total_agents: number;
+  governance_policy: string;
+}
+
+export interface AgentActionCheckResponse {
+  agent_id: string;
+  action_name: string;
+  classification: 'AUTONOMOUS' | 'REQUIRES_APPROVAL' | 'BLOCKED';
+  is_executable_immediately: boolean;
+  rationale: string;
+}
+
+// ==========================================
+// Financial Reconciliation (4-Way Match)
+// ==========================================
+
+export interface FinancialReconciliationRecordItem {
+  id: string;
+  reconciliation_id: string;
+  invoice_number: string;
+  quoted_amount: number;
+  po_amount: number;
+  actual_invoiced_amount: number;
+  unit_price_variance: number;
+  freight_variance: number;
+  tax_variance: number;
+  quantity_variance: number;
+  net_landed_variance: number;
+  status: 'CLEARED' | 'MINOR_DISCREPANCY' | 'MAJOR_VARIANCE' | 'BLOCKED';
+  variance_explanation: string;
+  reconciled_at: string;
+}
+
+// ==========================================
+// Data Quality Engine
+// ==========================================
+
+export interface DataQualityIssueItem {
+  entity_type: string;
+  entity_id: string;
+  entity_label: string;
+  field_name: string;
+  issue_type: string;
+  severity: 'warning' | 'critical';
+  details: string;
+  remediation_action: string;
+}
+
+export interface DataQualityAuditResponse {
+  overall_score: number;
+  status: 'HEALTHY' | 'WARNINGS' | 'CRITICAL';
+  entities_audited: number;
+  critical_count: number;
+  warnings_count: number;
+  issues: DataQualityIssueItem[];
+  audit_timestamp: string;
+  provenance_note: string;
+}
+
+// ==========================================
+// Digital Twin Multi-Scenario Engine
+// ==========================================
+
+export interface DigitalTwinStateSnapshot {
+  state_name: string;
+  total_spend: number;
+  avg_unit_cost: number;
+  avg_lead_time_days: number;
+  service_level_pct: number;
+  risk_index: number;
+  active_suppliers_count: number;
+  allocations: any[];
+  details: Record<string, any>;
+}
+
+export interface DigitalTwinSimulationResponse {
+  scenario_id: string;
+  scenario_type: string;
+  target_entity: string;
+  parameter_applied: string;
+  timestamp: string;
+  current_state: DigitalTwinStateSnapshot;
+  scenario_state: DigitalTwinStateSnapshot;
+  optimized_state: DigitalTwinStateSnapshot;
+  affected_suppliers: any[];
+  affected_components: any[];
+  affected_purchase_orders: any[];
+  delta_financial_impact: number;
+  mitigation_savings: number;
+  provenance_note: string;
+}
+
+
