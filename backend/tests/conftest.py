@@ -1,21 +1,32 @@
-"""Base pytest configuration and fixtures for RECONCILE v3."""
-
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 
-from app.main import app
+import app.models.enterprise
+from app.db.base import Base
+from app.db.session import sync_engine
+from app.main import app as fastapi_app
 from seed.seed_synthetic import seed_synthetic_data
+from seed.seed_real_suppliers import load_real_suppliers
+from seed.seed_enterprise_demo import seed_enterprise_data
+from app.db.session import SessionLocal
 
 
-@pytest_asyncio.fixture(scope="session", autouse=True)
+@pytest.fixture(scope="session", autouse=True)
 def setup_test_database():
     """Ensure database is seeded before running test suite."""
+    Base.metadata.create_all(bind=sync_engine)
     seed_synthetic_data()
+    load_real_suppliers()
+    db = SessionLocal()
+    try:
+        seed_enterprise_data(db)
+    finally:
+        db.close()
 
 
 @pytest_asyncio.fixture
 async def async_client():
-    transport = ASGITransport(app=app)
+    transport = ASGITransport(app=fastapi_app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         yield client

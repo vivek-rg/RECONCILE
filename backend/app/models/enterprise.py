@@ -28,8 +28,11 @@ from sqlalchemy import (
     DateTime,
     Numeric,
     Text,
+    JSON,
 )
 from sqlalchemy.dialects.postgresql import UUID, JSONB
+
+JSON_TYPE = JSON().with_variant(JSONB, "postgresql")
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, UUIDMixin, TimestampMixin
@@ -43,7 +46,7 @@ class Organization(Base, UUIDMixin, TimestampMixin):
     type: Mapped[str] = mapped_column(String(50), nullable=False)  # 'buyer' | 'seller'
     industry: Mapped[str] = mapped_column(String(100), default="Electronics & Mobile Hardware")
     slug: Mapped[str] = mapped_column(String(100), unique=True, nullable=False, index=True)
-    settings_json: Mapped[Dict[str, Any]] = mapped_column(JSONB, default=dict)
+    settings_json: Mapped[Dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
 
     # Relationships
     users: Mapped[List["EnterpriseUser"]] = relationship("EnterpriseUser", back_populates="organization")
@@ -89,7 +92,7 @@ class Component(Base, UUIDMixin, TimestampMixin):
     incoming_inventory: Mapped[float] = mapped_column(Float, default=15000.0)
     max_acceptable_price: Mapped[float] = mapped_column(Float, default=950.0)
     max_acceptable_lead_time: Mapped[int] = mapped_column(Integer, default=14)
-    specifications_json: Mapped[Dict[str, Any]] = mapped_column(JSONB, default=dict)
+    specifications_json: Mapped[Dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
 
 
 class SupplierProfile(Base, UUIDMixin, TimestampMixin):
@@ -224,7 +227,7 @@ class Quotation(Base, UUIDMixin, TimestampMixin):
     logistics_cost: Mapped[float] = mapped_column(Float, default=0.0)
     packaging_cost: Mapped[float] = mapped_column(Float, default=0.0)
     tax_rate_percent: Mapped[float] = mapped_column(Float, default=18.0)
-    volume_tiers_json: Mapped[List[Dict[str, Any]]] = mapped_column(JSONB, default=list)
+    volume_tiers_json: Mapped[List[Dict[str, Any]]] = mapped_column(JSON_TYPE, default=list)
     warranty_months: Mapped[int] = mapped_column(Integer, default=12)
     delivery_terms: Mapped[str] = mapped_column(String(100), default="FOB Origin")
     discount_percent: Mapped[float] = mapped_column(Float, default=0.0)
@@ -235,7 +238,7 @@ class Quotation(Base, UUIDMixin, TimestampMixin):
     quality_compliance_cert: Mapped[Optional[str]] = mapped_column(String(100), default="ISO-9001 / RoHS")
     status: Mapped[str] = mapped_column(String(50), default="submitted")
     notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    breakdown_json: Mapped[Dict[str, Any]] = mapped_column(JSONB, default=dict)
+    breakdown_json: Mapped[Dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
 
 
 class Negotiation(Base, UUIDMixin, TimestampMixin):
@@ -262,8 +265,8 @@ class Negotiation(Base, UUIDMixin, TimestampMixin):
     current_offered_price: Mapped[float] = mapped_column(Float, nullable=False)
     agreed_unit_price: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     agreed_lead_time: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-    buyer_policy_limits: Mapped[Dict[str, Any]] = mapped_column(JSONB, default=dict)
-    seller_policy_limits: Mapped[Dict[str, Any]] = mapped_column(JSONB, default=dict)
+    buyer_policy_limits: Mapped[Dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
+    seller_policy_limits: Mapped[Dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
 
 
 class NegotiationMessage(Base, UUIDMixin):
@@ -279,7 +282,7 @@ class NegotiationMessage(Base, UUIDMixin):
     proposed_quantity: Mapped[float] = mapped_column(Float, nullable=False)
     proposed_lead_time: Mapped[int] = mapped_column(Integer, nullable=False)
     message_text: Mapped[str] = mapped_column(Text, nullable=False)
-    structured_terms: Mapped[Dict[str, Any]] = mapped_column(JSONB, default=dict)
+    structured_terms: Mapped[Dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
     is_auto_generated: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
@@ -344,7 +347,7 @@ class ApprovalRequest(Base, UUIDMixin, TimestampMixin):
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     amount: Mapped[float] = mapped_column(Float, nullable=False)
     risk_level: Mapped[str] = mapped_column(String(50), default="medium")
-    triggered_rules: Mapped[List[Dict[str, Any]]] = mapped_column(JSONB, default=list)
+    triggered_rules: Mapped[List[Dict[str, Any]]] = mapped_column(JSON_TYPE, default=list)
     status: Mapped[str] = mapped_column(String(50), default="pending")
     requested_by: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
     reviewed_by: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
@@ -362,8 +365,8 @@ class AuditEvent(Base, UUIDMixin):
     action: Mapped[str] = mapped_column(String(100), nullable=False)
     entity_type: Mapped[str] = mapped_column(String(100), nullable=False)
     entity_id: Mapped[str] = mapped_column(String(100), nullable=False)
-    old_values: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSONB, nullable=True)
-    new_values: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSONB, nullable=True)
+    old_values: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON_TYPE, nullable=True)
+    new_values: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON_TYPE, nullable=True)
     reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     correlation_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
@@ -377,7 +380,7 @@ class AgentRun(Base, UUIDMixin):
     agent_name: Mapped[str] = mapped_column(String(100), nullable=False)
     task_description: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(String(50), default="running")
-    steps_json: Mapped[List[Dict[str, Any]]] = mapped_column(JSONB, default=list)
+    steps_json: Mapped[List[Dict[str, Any]]] = mapped_column(JSON_TYPE, default=list)
     result_summary: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     duration_ms: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     correlation_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
@@ -409,7 +412,7 @@ class QuotationVersion(Base, UUIDMixin):
     unit_price: Mapped[float] = mapped_column(Float, nullable=False)
     total_price: Mapped[float] = mapped_column(Float, nullable=False)
     landed_unit_cost: Mapped[float] = mapped_column(Float, nullable=False)
-    volume_tiers_json: Mapped[List[Dict[str, Any]]] = mapped_column(JSONB, default=list)
+    volume_tiers_json: Mapped[List[Dict[str, Any]]] = mapped_column(JSON_TYPE, default=list)
     logistics_cost: Mapped[float] = mapped_column(Float, default=0.0)
     packaging_cost: Mapped[float] = mapped_column(Float, default=0.0)
     tax_rate_percent: Mapped[float] = mapped_column(Float, default=18.0)
@@ -489,7 +492,7 @@ class SupplierOnboardingRequest(Base, UUIDMixin, TimestampMixin):
     capacity_monthly: Mapped[float] = mapped_column(Float, default=50000.0)
     moq: Mapped[float] = mapped_column(Float, default=1000.0)
     lead_time_days: Mapped[int] = mapped_column(Integer, default=10)
-    certifications: Mapped[List[str]] = mapped_column(JSONB, default=list)
+    certifications: Mapped[List[str]] = mapped_column(JSON_TYPE, default=list)
     status: Mapped[str] = mapped_column(String(50), default="under_review")  # 'invited' | 'pending' | 'under_review' | 'approved' | 'rejected'
     review_notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
@@ -560,7 +563,7 @@ class Shipment(Base, UUIDMixin, TimestampMixin):
     delay_days: Mapped[int] = mapped_column(Integer, default=0)
     quantity_shipped: Mapped[float] = mapped_column(Float, nullable=False)
     status: Mapped[str] = mapped_column(String(50), default="in_transit")  # 'manifested' | 'in_transit' | 'customs_hold' | 'out_for_delivery' | 'delivered'
-    tracking_events_json: Mapped[List[Dict[str, Any]]] = mapped_column(JSONB, default=list)
+    tracking_events_json: Mapped[List[Dict[str, Any]]] = mapped_column(JSON_TYPE, default=list)
 
 
 class DecisionLedger(Base, UUIDMixin):
@@ -574,25 +577,25 @@ class DecisionLedger(Base, UUIDMixin):
     entity_type: Mapped[str] = mapped_column(String(100), nullable=False)
     entity_id: Mapped[str] = mapped_column(String(100), nullable=False)
     trigger: Mapped[str] = mapped_column(String(100), nullable=False)
-    input_dataset_references: Mapped[Dict[str, Any]] = mapped_column(JSONB, default=dict)
-    data_timestamps: Mapped[Dict[str, Any]] = mapped_column(JSONB, default=dict)
-    data_freshness: Mapped[Dict[str, Any]] = mapped_column(JSONB, default=dict)
-    candidate_suppliers: Mapped[List[Dict[str, Any]]] = mapped_column(JSONB, default=list)
-    rejected_candidates: Mapped[List[Dict[str, Any]]] = mapped_column(JSONB, default=list)
-    rejection_reasons: Mapped[List[str]] = mapped_column(JSONB, default=list)
-    constraints: Mapped[Dict[str, Any]] = mapped_column(JSONB, default=dict)
+    input_dataset_references: Mapped[Dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
+    data_timestamps: Mapped[Dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
+    data_freshness: Mapped[Dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
+    candidate_suppliers: Mapped[List[Dict[str, Any]]] = mapped_column(JSON_TYPE, default=list)
+    rejected_candidates: Mapped[List[Dict[str, Any]]] = mapped_column(JSON_TYPE, default=list)
+    rejection_reasons: Mapped[List[str]] = mapped_column(JSON_TYPE, default=list)
+    constraints: Mapped[Dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
     policy_version: Mapped[str] = mapped_column(String(50), default="v1.4")
-    policy_result: Mapped[Dict[str, Any]] = mapped_column(JSONB, default=dict)
+    policy_result: Mapped[Dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
     optimization_model: Mapped[str] = mapped_column(String(150), default="Google OR-Tools MILP")
-    optimization_parameters: Mapped[Dict[str, Any]] = mapped_column(JSONB, default=dict)
-    optimization_output: Mapped[Dict[str, Any]] = mapped_column(JSONB, default=dict)
+    optimization_parameters: Mapped[Dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
+    optimization_output: Mapped[Dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
     recommendation: Mapped[str] = mapped_column(Text, nullable=False)
     expected_financial_impact: Mapped[float] = mapped_column(Float, default=0.0)
-    expected_operational_impact: Mapped[Dict[str, Any]] = mapped_column(JSONB, default=dict)
+    expected_operational_impact: Mapped[Dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
     human_approval_requirement: Mapped[bool] = mapped_column(Boolean, default=False)
     approver: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     final_decision: Mapped[str] = mapped_column(String(50), default="PROPOSED")
-    execution_result: Mapped[Dict[str, Any]] = mapped_column(JSONB, default=dict)
+    execution_result: Mapped[Dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
@@ -611,7 +614,7 @@ class WorkflowTransitionHistory(Base, UUIDMixin):
         String(36), ForeignKey("organizations.id", ondelete="SET NULL"), nullable=True, index=True
     )
     reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    metadata_json: Mapped[Dict[str, Any]] = mapped_column(JSONB, default=dict)
+    metadata_json: Mapped[Dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
@@ -623,8 +626,8 @@ class PolicyDefinition(Base, UUIDMixin, TimestampMixin):
     version: Mapped[str] = mapped_column(String(50), default="v1.0")
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    conditions_json: Mapped[List[Dict[str, Any]]] = mapped_column(JSONB, default=list)
-    actions_json: Mapped[List[Dict[str, Any]]] = mapped_column(JSONB, default=list)
+    conditions_json: Mapped[List[Dict[str, Any]]] = mapped_column(JSON_TYPE, default=list)
+    actions_json: Mapped[List[Dict[str, Any]]] = mapped_column(JSON_TYPE, default=list)
     severity: Mapped[str] = mapped_column(String(50), default="requires_approval")
     organization_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
@@ -647,7 +650,7 @@ class DomainEvent(Base, UUIDMixin):
     org_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    payload_json: Mapped[Dict[str, Any]] = mapped_column(JSONB, default=dict)
+    payload_json: Mapped[Dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
     status: Mapped[str] = mapped_column(String(50), default="published")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
