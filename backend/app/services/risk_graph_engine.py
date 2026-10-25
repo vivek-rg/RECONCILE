@@ -85,28 +85,39 @@ class RiskGraphEngine:
 
         clean_id = str(supplier_id).replace("sup-", "").strip()
         try:
-            target_uuid = uuid.UUID(clean_id)
+            target_uuid_obj = uuid.UUID(clean_id)
+            target_uuid_str = str(target_uuid_obj)
+            target_uuid_hex = target_uuid_obj.hex
         except (ValueError, TypeError, AttributeError):
             # Try searching by supplier name as fallback
             supplier = self.db.query(SupplierProfile).filter(SupplierProfile.name.ilike(f"%{supplier_id}%")).first()
             if not supplier:
                 return {}
-            target_uuid = supplier.id
+            target_uuid_str = str(supplier.id)
+            target_uuid_hex = target_uuid_str.replace("-", "")
 
-        supplier = self.db.query(SupplierProfile).filter(SupplierProfile.id == target_uuid).first()
+        supplier = self.db.query(SupplierProfile).filter(
+            (SupplierProfile.id == target_uuid_str) | (SupplierProfile.id == target_uuid_hex)
+        ).first()
         if not supplier:
             return {}
 
         supplier_id_str = str(supplier.id)
+        supplier_id_hex = supplier_id_str.replace("-", "")
+        supp_ids = [supplier_id_str, supplier_id_hex]
 
         # Affected catalog and components
-        cat_items = self.db.query(SupplierCatalogItem).filter(SupplierCatalogItem.supplier_profile_id == target_uuid).all()
-        comp_ids = [ci.component_id for ci in cat_items]
+        cat_items = self.db.query(SupplierCatalogItem).filter(SupplierCatalogItem.supplier_profile_id.in_(supp_ids)).all()
+        comp_ids = []
+        for ci in cat_items:
+            comp_ids.append(str(ci.component_id))
+            comp_ids.append(str(ci.component_id).replace("-", ""))
+        comp_ids = list(set(comp_ids))
         affected_comps = self.db.query(Component).filter(Component.id.in_(comp_ids)).all() if comp_ids else []
 
         # Affected POs
         affected_pos = self.db.query(EnterprisePurchaseOrder).filter(
-            EnterprisePurchaseOrder.supplier_profile_id == target_uuid,
+            EnterprisePurchaseOrder.supplier_profile_id.in_(supp_ids),
             EnterprisePurchaseOrder.status.in_(["pending_approval", "approved", "acknowledged", "in_transit"])
         ).all()
 
@@ -122,7 +133,7 @@ class RiskGraphEngine:
         # Alternative suppliers
         alt_suppliers = (
             self.db.query(SupplierProfile)
-            .filter(SupplierProfile.id != target_uuid, SupplierProfile.status == "active")
+            .filter(~SupplierProfile.id.in_(supp_ids), SupplierProfile.status == "active")
             .limit(3)
             .all()
         )

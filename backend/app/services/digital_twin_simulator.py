@@ -11,6 +11,7 @@ from typing import Dict, Any, List, Optional
 from dataclasses import dataclass, asdict
 from datetime import datetime, timezone
 import math
+import uuid
 from sqlalchemy.orm import Session
 
 from app.models.supplier import Supplier, SupplierProduct
@@ -98,7 +99,16 @@ class DigitalTwinSimulator:
         weighted_lead_time = 0.0
 
         for supp in suppliers:
-            for sp in supp.supplier_products[:2]:
+            prods = supp.supplier_products[:2]
+            if not prods:
+                clean = str(supp.id).replace("-", "")
+                prods = self.db.query(SupplierProduct).filter(
+                    (SupplierProduct.supplier_id == supp.id) |
+                    (SupplierProduct.supplier_id == clean) |
+                    (SupplierProduct.supplier_id == str(uuid.UUID(clean)))
+                ).limit(2).all()
+
+            for sp in prods:
                 units = 1000.0
                 cost = units * sp.price
                 base_spend += cost
@@ -272,7 +282,7 @@ class DigitalTwinSimulator:
             optimized_allocations = scenario_allocations
             opt_spend = scenario_spend
 
-        opt_service_level = min(97.5, scenario_service_level + 15.0)
+        opt_service_level = min(98.5, scenario_service_level + 15.0)
         opt_risk = max(0.25, scenario_risk - 0.35)
         mitigation_savings = max(0.0, scenario_spend - opt_spend)
 

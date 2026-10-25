@@ -2,7 +2,7 @@
 
 from typing import List, Optional
 from datetime import datetime, timezone
-from sqlalchemy import String, Float, Integer, ForeignKey, DateTime, JSON
+from sqlalchemy import String, Float, Integer, ForeignKey, DateTime, JSON, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, UUIDMixin, TimestampMixin
@@ -39,8 +39,8 @@ class SupplierProduct(Base, UUIDMixin, TimestampMixin):
     """Catalog entry linking supplier and product with pricing and lead times."""
     __tablename__ = "supplier_products"
 
-    supplier_id: Mapped[str] = mapped_column(String(36), ForeignKey("suppliers.id", ondelete="CASCADE"), nullable=False, index=True)
-    product_id: Mapped[str] = mapped_column(String(36), ForeignKey("products.id", ondelete="CASCADE"), nullable=False, index=True)
+    supplier_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("suppliers.id", ondelete="CASCADE"), nullable=False, index=True)
+    product_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("products.id", ondelete="CASCADE"), nullable=False, index=True)
     price: Mapped[float] = mapped_column(Float, nullable=False)
     lead_time_days: Mapped[int] = mapped_column(Integer, nullable=False)
     capacity: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
@@ -56,7 +56,7 @@ class Contract(Base, UUIDMixin, TimestampMixin):
     """Supplier master contract terms, order limits, and exclusivity clauses."""
     __tablename__ = "contracts"
 
-    supplier_id: Mapped[str] = mapped_column(String(36), ForeignKey("suppliers.id", ondelete="CASCADE"), nullable=False, index=True)
+    supplier_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("suppliers.id", ondelete="CASCADE"), nullable=False, index=True)
     min_order_qty: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     max_order_qty: Mapped[float] = mapped_column(Float, default=100000.0, nullable=False)
     exclusivity_terms: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)

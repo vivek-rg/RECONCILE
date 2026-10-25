@@ -8,9 +8,9 @@ from typing import List, Dict, Any, Optional
 import uuid
 from datetime import datetime, timezone, timedelta
 from pydantic import BaseModel, Field
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, desc
+from sqlalchemy import select, desc, func
 
 from app.db.session import get_db
 from app.models.enterprise import (
@@ -89,12 +89,15 @@ async def list_enterprise_contracts(
     caller_org_id = str(user_context["organization_id"])
     target_org_id = caller_org_id  # Enforce server-side isolation
 
+    clean_target = target_org_id.replace("-", "").strip()
+
     res = await db.execute(
         select(EnterpriseContract, SupplierProfile, Component)
-        .join(SupplierProfile, EnterpriseContract.supplier_profile_id == SupplierProfile.id)
-        .join(Component, EnterpriseContract.component_id == Component.id)
+        .join(SupplierProfile, func.replace(EnterpriseContract.supplier_profile_id, '-', '') == func.replace(SupplierProfile.id, '-', ''))
+        .join(Component, func.replace(EnterpriseContract.component_id, '-', '') == func.replace(Component.id, '-', ''))
         .where(
-            (EnterpriseContract.buyer_org_id == target_org_id) | (EnterpriseContract.seller_org_id == target_org_id)
+            (func.replace(EnterpriseContract.buyer_org_id, '-', '') == clean_target) | 
+            (func.replace(EnterpriseContract.seller_org_id, '-', '') == clean_target)
         )
         .order_by(desc(EnterpriseContract.created_at))
     )
@@ -105,7 +108,11 @@ async def list_enterprise_contracts(
 
     for c, sp, comp in rows:
         # Determine status and expiration alerts
-        days_until_expiry = (c.end_date - now).days if c.end_date else 999
+        if c.end_date:
+            c_end = c.end_date if c.end_date.tzinfo else c.end_date.replace(tzinfo=timezone.utc)
+            days_until_expiry = (c_end - now).days
+        else:
+            days_until_expiry = 999
         status = c.status
         if days_until_expiry < 0:
             status = "expired"

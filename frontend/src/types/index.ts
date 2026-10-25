@@ -909,4 +909,836 @@ export interface DigitalTwinSimulationResponse {
   provenance_note: string;
 }
 
+// ==========================================
+// Enterprise Procurement Dashboard
+// ==========================================
+
+export interface DashboardKPIs {
+  total_spend: number;
+  total_spend_available: boolean;
+  active_purchase_orders: number;
+  network_risk_score: number | null;
+  network_risk_available: boolean;
+  supplier_count: number;
+  suppliers_at_risk: number;
+  otif_percent: number | null;
+  otif_available: boolean;
+  otif_record_count: number;
+  pending_approvals: number;
+  active_rfqs: number;
+  active_sourcing_requests: number;
+  active_negotiations: number;
+  potential_cost_savings: number;
+  delayed_shipments: number;
+  max_supplier_concentration_pct: number | null;
+  concentration_available: boolean;
+  top_supplier_name: string;
+}
+
+export interface SpendByCategoryItem {
+  category: string;
+  amount: number;
+  percentage: number;
+  po_count: number;
+}
+
+export interface SourcingPipelineItem {
+  rfq_id: string;
+  rfq_number: string;
+  component_id: string;
+  component_name: string;
+  category: string;
+  target_quantity: number;
+  target_price: number | null;
+  status: string;
+  quotes_count: number;
+  required_delivery_date: string | null;
+  assigned_buyer: string;
+}
+
+export interface SupplierIntelligenceItem {
+  id: string;
+  name: string;
+  category: string;
+  location: string;
+  reliability_score: number;
+  reliability_percent: number;
+  quality_rating: number;
+  lead_time_days: number;
+  monthly_capacity: number;
+  tier: string;
+  risk_status: string;
+  is_preferred: boolean;
+  data_provenance: string;
+}
+
+export interface DisruptionAlertItem {
+  id: string;
+  type: string;
+  severity: string;
+  source: string;
+  data_provenance: string;
+  is_verified: boolean;
+  lat: number | null;
+  lng: number | null;
+  created_at: string | null;
+}
+
+export interface RecommendedActionItem {
+  id: string;
+  title: string;
+  description: string;
+  priority: 'critical' | 'high' | 'medium' | 'low';
+  target_tab: string;
+  sub_tab?: string;
+  action_label: string;
+}
+
+export interface EnterpriseDashboardResponse {
+  status: string;
+  currency: string;
+  kpis: DashboardKPIs;
+  spend_by_category: SpendByCategoryItem[];
+  sourcing_pipeline: SourcingPipelineItem[];
+  supplier_intelligence: SupplierIntelligenceItem[];
+  disruption_alerts: DisruptionAlertItem[];
+  recommended_actions: RecommendedActionItem[];
+}
+
+// ---------------- SOURCING INTELLIGENCE WORKSPACE TYPES ----------------
+
+export interface SourcingDestinationHub {
+  id: string;
+  name: string;
+  state: string;
+  lat: number;
+  lng: number;
+  freight_index: number;
+  is_primary: boolean;
+}
+
+export interface SourcingSupplierItem {
+  supplier_id: string;
+  catalog_item_id: string;
+  supplier_name: string;
+  category: string;
+  tier: string;
+  location: string;
+  country: string;
+  city: string;
+  distance_km: number;
+  destination_hub: string;
+  model_number: string;
+  manufacturer_name: string;
+  quality_grade: string;
+  warranty_months: number;
+  delivery_terms: string;
+  payment_terms: string;
+  lead_time_days: number;
+  min_order_qty: number;
+  monthly_capacity: number;
+  stock_on_hand: number;
+  reliability_score: number;
+  quality_rating: number;
+  otif_rate_percent: number;
+  defect_rate_ppm: number;
+  financial_stability_score: number;
+  is_preferred: boolean;
+  certifications: string[];
+  audit_evidence: Record<string, any>;
+  data_provenance: string;
+  base_unit_price: number;
+  effective_unit_price: number;
+  subtotal: number;
+  discount_amount: number;
+  logistics_total: number;
+  packaging_total: number;
+  insurance_total: number;
+  tax_amount: number;
+  total_landed_cost: number;
+  effective_landed_unit_cost: number;
+  applied_tier_label?: string | null;
+  currency: string;
+  is_eligible: boolean;
+  exclusion_reasons: string[];
+  risk_warnings: string[];
+  is_shortlisted: boolean;
+}
+
+export interface SourcingSearchResponse {
+  component: {
+    id: string;
+    name: string;
+    category: string;
+    sku: string;
+    target_unit_price: number;
+    target_lead_time_days: number;
+    monthly_demand: number;
+    specifications: Record<string, any>;
+  };
+  search_parameters: {
+    quantity: number;
+    destination_hub: string;
+    max_lead_time_days?: number | null;
+    max_budget_per_unit?: number | null;
+    min_otif_percent?: number | null;
+    max_defect_ppm?: number | null;
+    min_quality_rating?: number | null;
+    only_preferred: boolean;
+  };
+  total_suppliers_discovered: number;
+  eligible_count: number;
+  excluded_count: number;
+  suppliers: SourcingSupplierItem[];
+}
+
+export interface SourcingRecommendationItem extends SourcingSupplierItem {
+  rank: number;
+  scores: {
+    composite_score: number;
+    cost_score: number;
+    lead_time_score: number;
+    reliability_score: number;
+    quality_score: number;
+    distance_score: number;
+  };
+  landed_cost: LandedCostBreakdown;
+}
+
+export interface SourcingRecommendationResponse {
+  component: {
+    id: string;
+    name: string;
+    category: string;
+    sku: string;
+    target_unit_price: number;
+    monthly_demand: number;
+  };
+  sourcing_parameters: {
+    quantity: number;
+    destination_hub: string;
+    strategy: string;
+    strategy_weights: Record<string, number>;
+    top_k: number;
+  };
+  evaluation_summary: {
+    total_candidates_screened: number;
+    eligible_candidates_count: number;
+    disqualified_count: number;
+    disqualification_log: Array<{ supplier_name: string; reasons: string[] }>;
+  };
+  grounded_ai_explanation: string;
+  recommendations: SourcingRecommendationItem[];
+}
+
+export interface SourcingProductDetailResponse {
+  supplier: {
+    id: string;
+    name: string;
+    category: string;
+    tier: string;
+    location: string;
+    country: string;
+    city: string;
+    status: string;
+    reliability_score: number;
+    quality_rating: number;
+    otif_rate_percent: number;
+    defect_rate_ppm: number;
+    financial_stability_score: number;
+    is_preferred: boolean;
+    certifications: string[];
+    audit_evidence: Record<string, any>;
+    data_provenance: string;
+  };
+  component: {
+    id: string;
+    name: string;
+    category: string;
+    sku: string;
+    specifications: Record<string, any>;
+  };
+  product: {
+    catalog_item_id: string;
+    model_number?: string;
+    manufacturer_name?: string;
+    quality_grade: string;
+    lead_time_days: number;
+    min_order_qty: number;
+    monthly_capacity: number;
+    stock_on_hand: number;
+    delivery_terms: string;
+    warranty_months: number;
+    payment_terms: string;
+    volume_tiers: Array<{ min_quantity: number; max_quantity: number | null; unit_price: number }>;
+    specifications: Record<string, any>;
+  };
+  logistics: {
+    destination_hub: string;
+    distance_km: number;
+    estimated_transit_days: number;
+    customs_clearance_required: boolean;
+  };
+  landed_cost: LandedCostBreakdown;
+  is_shortlisted: boolean;
+}
+
+export interface SourcingReportSection {
+  section_number: number;
+  title: string;
+  content: Record<string, any>;
+}
+
+export interface SourcingReportData {
+  report_id: string;
+  title: string;
+  buyer_organization: string;
+  generated_by: string;
+  created_at: string;
+  cryptographic_hash: string;
+  component: Record<string, any>;
+  parameters: Record<string, any>;
+  sections: SourcingReportSection[];
+  recommendations: SourcingRecommendationItem[];
+}
+
+export interface BuyerShortlistItem {
+  id: string;
+  component_id: string;
+  component_name: string;
+  supplier_id: string;
+  supplier_name: string;
+  location: string;
+  tier: string;
+  reliability_score: number;
+  unit_price: number;
+  lead_time_days: number;
+  notes?: string | null;
+  created_at?: string | null;
+}
+
+// ==========================================
+// PHASE 2: MULTI-AGENT AI NEGOTIATION TYPES
+// ==========================================
+
+export interface NegotiationCampaign {
+  id: string;
+  name: string;
+  status: 'draft' | 'active' | 'completed' | 'paused' | 'cancelled';
+  component_id: string;
+  component_name?: string;
+  component_category?: string;
+  target_quantity: number;
+  target_unit_price: number;
+  max_acceptable_landed_cost: number;
+  destination_hub: string;
+  required_delivery_date: string;
+  permitted_negotiation_range_pct: number;
+  allow_supplier_splitting: boolean;
+  selected_supplier_ids?: string[];
+  targeted_suppliers_count?: number;
+  created_at?: string;
+  approved_at?: string | null;
+}
+
+export interface NegotiationSummaryItem {
+  id: string;
+  negotiation_id: string;
+  supplier_id: string;
+  supplier_name: string;
+  country: string;
+  city: string;
+  reliability_score: number;
+  quality_rating: number;
+  otif_percent: number;
+  defect_ppm: number;
+  initial_quote: number;
+  initial_quoted_price?: number;
+  latest_quote: number;
+  current_offered_price?: number;
+  landed_cost: number;
+  landed_unit_cost?: number;
+  landed_cost_breakdown?: Record<string, any>;
+  total_spend: number;
+  savings_vs_initial: number;
+  discount_percent: number;
+  lead_time_days: number;
+  payment_terms: string;
+  current_round: number;
+  max_rounds: number;
+  status: 'active' | 'agreed' | 'rejected' | 'escalated_to_human' | 'expired';
+  communication_channel?: string;
+  is_simulated?: boolean;
+  escalation_reason?: string | null;
+  message_count: number;
+  latest_message_text?: string;
+  latest_sender?: string;
+}
+
+export interface CampaignOverviewData {
+  campaign: NegotiationCampaign;
+  overview_metrics: {
+    total_suppliers_targeted: number;
+    requests_sent: number;
+    responses_received: number;
+    counteroffers_pending: number;
+    agreed_deals: number;
+    escalated_to_human: number;
+    best_landed_cost: number;
+    best_supplier_name: string;
+    total_savings_identified: number;
+  };
+  suppliers: NegotiationSummaryItem[];
+  negotiations?: NegotiationSummaryItem[];
+}
+
+export interface NegotiationMessageItem {
+  id: string;
+  negotiation_id: string;
+  campaign_id: string;
+  supplier_id: string;
+  component_id: string;
+  message_type:
+    | 'RFQ_INITIATION'
+    | 'SUPPLIER_QUOTATION'
+    | 'CLARIFICATION_REQUEST'
+    | 'BUYER_COUNTEROFFER'
+    | 'SUPPLIER_COUNTEROFFER'
+    | 'ACCEPTANCE_PROPOSAL'
+    | 'REJECTION'
+    | 'EXPIRY'
+    | 'HUMAN_APPROVAL_REQUEST'
+    | 'FINAL_NEGOTIATED_QUOTATION';
+  sender_type: 'buyer_agent' | 'supplier_agent' | 'buyer_user' | 'supplier_user';
+  round_number: number;
+  proposed_unit_price: number;
+  proposed_quantity: number;
+  proposed_lead_time: number;
+  currency: string;
+  message_text: string;
+  structured_terms: Record<string, any>;
+  calculation_evidence_json: Record<string, any>;
+  is_auto_generated: boolean;
+  is_simulated: boolean;
+  idempotency_key?: string;
+  created_at: string;
+}
+
+export interface ScheduledSourcingReviewItem {
+  id: string;
+  name: string;
+  frequency: string;
+  cadence: string;
+  component_id?: string | null;
+  component_name: string;
+  is_active: boolean;
+  status: string;
+  baseline_unit_price: number;
+  target_quantity: number;
+  last_run_at?: string | null;
+  next_run_at?: string | null;
+  settings?: Record<string, any>;
+}
+
+export interface CreateCampaignPayload {
+  name: string;
+  component_id: string;
+  target_quantity: number;
+  destination_hub: string;
+  required_delivery_date?: string;
+  target_unit_price?: number;
+  max_acceptable_landed_cost?: number;
+  min_quality_score?: number;
+  required_certifications?: string[];
+  permitted_negotiation_range_pct?: number;
+  allow_supplier_splitting?: boolean;
+  selected_supplier_ids: string[];
+}
+
+// ---------------- PHASE 3: INTELLIGENCE REPORTS & DECISION ANALYTICS ----------------
+
+export interface ReportsOverviewData {
+  workspace: string;
+  buyer_organization_id: string;
+  kpis: {
+    monitored_components: number;
+    qualified_suppliers: number;
+    total_campaigns: number;
+    active_negotiations: number;
+    agreed_deals: number;
+    total_committed_spend: number;
+    total_paid_spend: number;
+    portfolio_average_otif: number;
+    currency: string;
+  };
+  available_reports: Array<{
+    id: string;
+    title: string;
+    description: string;
+  }>;
+  provenance_disclosure: string;
+}
+
+export interface SourcingRankedSupplier {
+  rank: number;
+  supplier_id: string;
+  supplier_name: string;
+  tier: string;
+  location: string;
+  country: string;
+  quoted_unit_price: number;
+  currency: string;
+  moq: number;
+  lead_time_days: number;
+  otif_rate_percent: number;
+  quality_rating: number;
+  defect_rate_ppm: number;
+  certifications: string[];
+  landed_cost: {
+    base_unit_price: number;
+    freight_unit: number;
+    customs_duty_unit: number;
+    tax_unit: number;
+    effective_landed_unit_cost: number;
+    total_commitment: number;
+  };
+  scores: {
+    composite_score: number;
+    price_score: number;
+    reliability_score: number;
+    lead_time_score: number;
+    quality_score: number;
+    logistics_score: number;
+  };
+  missing_data_flags: string[];
+  data_provenance: string;
+  is_synthetic: boolean;
+}
+
+export interface SourcingAnalysisReport {
+  report_type: 'sourcing_analysis';
+  generated_at: string;
+  component: {
+    id: string;
+    name: string;
+    category: string;
+    sku: string;
+    target_unit_price: number;
+    monthly_demand: number;
+    specifications: Record<string, any>;
+  };
+  parameters: {
+    strategy: string;
+    weights: Record<string, number>;
+    batch_quantity: number;
+    destination_hub: string;
+    currency: string;
+  };
+  summary: {
+    eligible_candidates_count: number;
+    excluded_candidates_count: number;
+    top_ranked_supplier: string;
+    top_composite_score: number;
+    effective_landed_unit_cost: number;
+    selection_rationale: string;
+  };
+  ranked_suppliers: SourcingRankedSupplier[];
+  exclusions: Array<{
+    supplier_name: string;
+    reason: string;
+  }>;
+  provenance_disclosure: string;
+}
+
+export interface NegotiationPerformanceReport {
+  report_type: 'negotiation_performance';
+  generated_at: string;
+  reporting_period_days: number;
+  kpi_summary: {
+    total_campaigns: number;
+    total_negotiation_sessions: number;
+    completed_agreed_count: number;
+    active_negotiations_count: number;
+    escalated_count: number;
+    rejected_expired_count: number;
+    supplier_response_rate_pct: number;
+    average_rounds_to_agreement: number;
+  };
+  savings_classification: {
+    proposed_savings: number;
+    negotiated_approved_savings: number;
+    negotiated_savings_percentage: number;
+    realized_savings: number;
+    realized_spend_invoiced: number;
+    baseline_quoted_spend: number;
+    agreed_committed_spend: number;
+    currency: string;
+    governance_note: string;
+  };
+  sessions: Array<{
+    negotiation_id: string;
+    campaign_id: string;
+    campaign_title: string;
+    component_name: string;
+    supplier_name: string;
+    initial_quote_unit: number;
+    latest_offer_unit: number;
+    agreed_unit_price: number | null;
+    target_quantity: number;
+    currency: string;
+    unit_savings: number;
+    total_savings: number;
+    savings_percent: number;
+    rounds_completed: number;
+    duration_minutes: number;
+    status: string;
+    communication_channel: string;
+    is_simulated: boolean;
+    po_number: string | null;
+    created_at: string | null;
+  }>;
+  provenance_disclosure: string;
+}
+
+export interface SupplierRiskReport {
+  report_type: 'supplier_risk';
+  generated_at: string;
+  summary: {
+    total_evaluated_suppliers: number;
+    suppliers_at_risk_count: number;
+    portfolio_average_otif: number;
+    portfolio_average_defect_ppm: number;
+    iso_certification_compliance_rate: number;
+    high_concentration_categories_count: number;
+  };
+  category_concentration: Array<{
+    category: string;
+    qualified_suppliers_count: number;
+    top1_supplier_share_pct: number;
+    top2_supplier_share_pct: number;
+    herfindahl_index: number;
+    concentration_risk: string;
+    single_source_exposure: boolean;
+  }>;
+  supplier_scorecards: Array<{
+    supplier_id: string;
+    supplier_name: string;
+    category: string;
+    location: string;
+    country: string;
+    tier: string;
+    otif_rate_percent: number;
+    quality_rating: number;
+    defect_rate_ppm: number;
+    health_status: 'healthy' | 'watch' | 'at_risk';
+    otif_trajectory_drift: number;
+    historical_quarters: Array<{
+      period: string;
+      otif_rate: number;
+      quality_rejection_rate: number;
+      avg_lead_time: number;
+      delay_days: number;
+      health_status: string;
+    }>;
+    certifications: string[];
+    risk_indicators: string[];
+    data_freshness: string;
+    data_provenance: string;
+  }>;
+  provenance_disclosure: string;
+}
+
+export interface SpendAnalysisReport {
+  report_type: 'spend_analysis';
+  generated_at: string;
+  reporting_period_days: number;
+  kpi_summary: {
+    total_committed_spend: number;
+    total_paid_spend: number;
+    total_purchase_orders: number;
+    active_suppliers_count: number;
+    currency: string;
+    calculation_assumptions: string;
+  };
+  category_spend: Array<{
+    category: string;
+    po_count: number;
+    committed_spend: number;
+    paid_spend: number;
+    total_units: number;
+    average_unit_price: number;
+    average_landed_cost: number;
+    spend_share_percent: number;
+    components_count: number;
+  }>;
+  top_suppliers_spend: Array<{
+    supplier_name: string;
+    supplier_id: string;
+    location: string;
+    tier: string;
+    po_count: number;
+    committed_spend: number;
+    paid_spend: number;
+    spend_share_percent: number;
+    currency: string;
+  }>;
+  savings_opportunities: Array<{
+    component_name: string;
+    category: string;
+    alternative_supplier: string;
+    alternative_unit_price: number;
+    baseline_target_price: number;
+    unit_savings_delta: number;
+    estimated_batch_savings: number;
+    currency: string;
+  }>;
+  provenance_disclosure: string;
+}
+
+export interface AiExecutiveSummaryResponse {
+  status: 'success' | 'fallback';
+  model: string;
+  executive_summary_markdown: string;
+  is_grounded: boolean;
+  generated_at: string;
+}
+
+// -------------------------------------------------------------
+// PHASE 4: Disruption Intelligence & Supplier Risk Monitoring Types
+// -------------------------------------------------------------
+
+export type AlertSeverity = 'critical' | 'high' | 'medium' | 'low';
+export type AlertStatus = 'open' | 'acknowledged' | 'investigating' | 'resolved' | 'dismissed';
+export type DataProvenance = 'verified_external' | 'internal_signal' | 'synthetic' | 'simulated';
+
+export interface DisruptionAlert {
+  id: string;
+  organization_id: string;
+  alert_fingerprint: string;
+  title: string;
+  alert_type: string;
+  severity: AlertSeverity;
+  status: AlertStatus;
+  data_provenance: DataProvenance;
+  source: string;
+  confidence_score: number;
+  supplier_id?: string;
+  supplier_name?: string;
+  component_id?: string;
+  component_name?: string;
+  component_category?: string;
+  baseline_value?: number;
+  observed_value?: number;
+  deviation_percent?: number;
+  metric_unit?: string;
+  affected_quantity?: number;
+  financial_exposure: number;
+  evidence_text: string;
+  recommended_action?: string;
+  assigned_to?: string;
+  acknowledged_by?: string;
+  acknowledged_at?: string;
+  resolved_by?: string;
+  resolved_at?: string;
+  resolution_notes?: string;
+  occurrence_count: number;
+  first_detected_at: string;
+  last_detected_at: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DisruptionAlertSummary {
+  total_alerts: number;
+  critical_alerts: number;
+  high_alerts: number;
+  medium_alerts: number;
+  low_alerts: number;
+  open_alerts: number;
+  acknowledged_alerts: number;
+  investigating_alerts: number;
+  resolved_alerts: number;
+  total_financial_exposure_usd: number;
+  currency: string;
+}
+
+export interface DisruptionAlertsResponse {
+  alerts: DisruptionAlert[];
+  total_count: number;
+  page: number;
+  page_size: number;
+  summary: DisruptionAlertSummary;
+}
+
+export interface AlternativeSupplierOption {
+  supplier_profile_id: string;
+  supplier_name: string;
+  unit_price: number;
+  lead_time_days: number;
+  quality_score: number;
+  otif_score: number;
+  country: string;
+  is_eligible: boolean;
+  score: number;
+}
+
+export interface ImpactedPurchaseOrder {
+  id: string;
+  po_number: string;
+  quantity: number;
+  total_amount: number;
+  status: string;
+  delivery_date?: string;
+}
+
+export interface DisruptionAlertDetail extends DisruptionAlert {
+  evidence_json: Record<string, any>;
+  alternative_suppliers: AlternativeSupplierOption[];
+  impacted_purchase_orders: ImpactedPurchaseOrder[];
+}
+
+export interface MonitoringSourceConfig {
+  id: string;
+  source_key: string;
+  display_name: string;
+  category: 'external_weather' | 'logistics_feed' | 'internal_telemetry' | 'market_data';
+  status: 'operational' | 'degraded' | 'unconfigured' | 'offline';
+  is_connected: boolean;
+  refresh_interval_minutes: number;
+  retry_limit: number;
+  timeout_seconds: number;
+  rate_limit_rpm: number;
+  last_successful_refresh?: string;
+  last_error_message?: string;
+  signals_ingested_count: number;
+}
+
+export interface AlertLifecyclePayload {
+  new_status: AlertStatus;
+  resolution_notes?: string;
+  assigned_to?: string;
+}
+
+export interface DisruptionScanResponse {
+  status: string;
+  signals_scanned: number;
+  new_alerts_created: number;
+  existing_alerts_updated: number;
+  total_active_alerts: number;
+  scanned_at: string;
+}
+
+export interface AlertAiExplanationResponse {
+  status: 'success' | 'fallback';
+  model: string;
+  explanation_markdown: string;
+  is_grounded: boolean;
+  generated_at: string;
+}
+
+
+
+
+
+
 

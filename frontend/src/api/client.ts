@@ -278,7 +278,7 @@ export const api = {
 
   // Executive Dashboard — Real KPIs from database
   getEnterpriseKPIs: () =>
-    fetchJson<{ status: string; currency: string; kpis: any }>('/dashboard/enterprise-kpis'),
+    fetchJson<import('../types').EnterpriseDashboardResponse>('/dashboard/enterprise-kpis'),
 
   // Decision Ledger & Explainability
   getDecisionLedgerList: (limit = 50) =>
@@ -360,5 +360,286 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(data),
     }),
+
+  // Phase 1: Authoritative Component Sourcing Intelligence
+  getSourcingDestinations: () =>
+    fetchJson<import('../types').SourcingDestinationHub[]>('/sourcing/destinations'),
+  getSourcingComponents: () =>
+    fetchJson<any[]>('/sourcing/components'),
+  searchSourcingSuppliers: (filters: any) =>
+    fetchJson<import('../types').SourcingSearchResponse>('/sourcing/search', {
+      method: 'POST',
+      body: JSON.stringify(filters),
+    }),
+  getSourcingProductDetail: (supplierId: string, componentId: string, quantity = 50000, destinationHub = 'Chennai Logistics Park & Sriperumbudur Hub') =>
+    fetchJson<import('../types').SourcingProductDetailResponse>(
+      `/sourcing/suppliers/${supplierId}/products/${componentId}?quantity=${quantity}&destination_hub=${encodeURIComponent(destinationHub)}`
+    ),
+  generateSourcingRecommendations: (req: { component_id: string; quantity: number; destination_hub: string; strategy: string; top_k: number }) =>
+    fetchJson<import('../types').SourcingRecommendationResponse>('/sourcing/recommend', {
+      method: 'POST',
+      body: JSON.stringify(req),
+    }),
+  calculateLandedCostPreview: (data: any) =>
+    fetchJson<import('../types').LandedCostBreakdown>('/sourcing/calculate-landed-cost', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  createSourcingReport: (data: { component_id: string; quantity: number; destination_hub: string; strategy: string; top_k: number; notes?: string }) =>
+    fetchJson<import('../types').SourcingReportData>('/sourcing/reports', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  getSourcingReport: (reportId: string) =>
+    fetchJson<import('../types').SourcingReportData>(`/sourcing/reports/${encodeURIComponent(reportId)}`),
+  getBuyerShortlist: (componentId?: string) =>
+    fetchJson<import('../types').BuyerShortlistItem[]>(componentId ? `/sourcing/shortlist?component_id=${componentId}` : '/sourcing/shortlist'),
+  addToShortlist: (data: { component_id: string; supplier_profile_id: string; catalog_item_id?: string; notes?: string; tags?: string[] }) =>
+    fetchJson<{ status: string; id: string }>('/sourcing/shortlist', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  removeFromShortlist: (supplierId: string, componentId?: string) =>
+    fetchJson<{ status: string; count: number }>(
+      componentId ? `/sourcing/shortlist/${supplierId}?component_id=${componentId}` : `/sourcing/shortlist/${supplierId}`,
+      { method: 'DELETE' }
+    ),
+
+  // Phase 2: Multi-Agent AI Negotiation & Campaigns
+  getCampaigns: (statusFilter?: string) =>
+    fetchJson<{ campaigns: import('../types').NegotiationCampaign[] }>(
+      statusFilter ? `/negotiation/campaigns?status_filter=${statusFilter}` : '/negotiation/campaigns'
+    ),
+  createCampaign: (data: import('../types').CreateCampaignPayload) =>
+    fetchJson<{ id: string; campaign_id: string; name: string; status: string; targeted_suppliers_count: number; message: string }>('/negotiation/campaigns', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  approveCampaign: (campaignId: string) =>
+    fetchJson<{ id: string; campaign_id: string; status: string; approved_by: string; created_sessions: any[]; message: string }>(
+      `/negotiation/campaigns/${campaignId}/approve`,
+      { method: 'POST' }
+    ),
+  getCampaignDetail: (campaignId: string) =>
+    fetchJson<import('../types').CampaignOverviewData>(`/negotiation/campaigns/${campaignId}`),
+  getNegotiationMessages: (negotiationId: string) =>
+    fetchJson<{ messages: import('../types').NegotiationMessageItem[]; total_messages: number }>(
+      `/negotiation/sessions/${negotiationId}/messages`
+    ),
+  sendNegotiationCounter: (
+    negotiationId: string,
+    payload: { counter_price?: number; message_text?: string; payment_terms?: string }
+  ) =>
+    fetchJson<{
+      negotiation_id: string;
+      round_number: number;
+      buyer_counter_price?: number;
+      supplier_offered_price?: number;
+      response_type?: string;
+      new_landed_cost?: number;
+      supplier_message?: string;
+      status: string;
+      message?: string;
+    }>(`/negotiation/sessions/${negotiationId}/counter`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  acceptNegotiationDeal: (
+    negotiationId: string,
+    payload: { agreed_price?: number; quantity?: number; delivery_days?: number; payment_terms?: string }
+  ) =>
+    fetchJson<{
+      negotiation_id: string;
+      status: string;
+      po_number: string;
+      total_amount: number;
+      agreed_unit_price: number;
+      message: string;
+    }>(`/negotiation/sessions/${negotiationId}/accept`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getScheduledReviews: () =>
+    fetchJson<import('../types').ScheduledSourcingReviewItem[]>('/negotiation/scheduled-reviews'),
+  createScheduledReview: (data: {
+    name?: string;
+    component_id?: string | null;
+    cadence: string;
+    frequency?: string;
+    baseline_unit_price?: number;
+    target_quantity?: number;
+    price_delta_alert_pct?: number;
+    lead_time_alert_days?: number;
+    alert_email?: string;
+  }) =>
+    fetchJson<import('../types').ScheduledSourcingReviewItem>('/negotiation/scheduled-reviews', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  // Phase 3: Intelligence Reports & Decision Analytics
+  getReportsOverview: () =>
+    fetchJson<import('../types').ReportsOverviewData>('/reports/overview'),
+
+  getSourcingAnalysisReport: (params: {
+    component_id?: string;
+    category?: string;
+    strategy?: string;
+    batch_quantity?: number;
+    destination_hub?: string;
+  }) =>
+    fetchJson<import('../types').SourcingAnalysisReport>('/reports/sourcing-analysis', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    }),
+
+  getNegotiationPerformanceReport: (params: {
+    date_range_days?: number;
+    status_filter?: string;
+  }) =>
+    fetchJson<import('../types').NegotiationPerformanceReport>('/reports/negotiation-performance', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    }),
+
+  getSupplierRiskReport: (params: {
+    category?: string;
+  }) =>
+    fetchJson<import('../types').SupplierRiskReport>('/reports/supplier-risk', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    }),
+
+  getSpendAnalysisReport: (params: {
+    date_range_days?: number;
+    category?: string;
+  }) =>
+    fetchJson<import('../types').SpendAnalysisReport>('/reports/spend-analysis', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    }),
+
+  getAiExecutiveSummary: (reportType: string, reportData: any) =>
+    fetchJson<import('../types').AiExecutiveSummaryResponse>('/reports/executive-summary', {
+      method: 'POST',
+      body: JSON.stringify({ report_type: reportType, report_data: reportData }),
+    }),
+
+  downloadReportCsv: async (reportType: string, reportData: any): Promise<void> => {
+    const token = getAuthToken();
+    const res = await fetch(`${API_BASE}/reports/export/csv`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ report_type: reportType, report_data: reportData }),
+    });
+
+    if (!res.ok) {
+      throw new Error(`Failed to download report CSV: ${res.statusText}`);
+    }
+
+    const blob = await res.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `reconcile_${reportType}_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    window.URL.revokeObjectURL(url);
+    document.body.removeChild(a);
+  },
+
+  // -------------------------------------------------------------
+  // PHASE 4: Disruption Intelligence & Supplier Risk Monitoring
+  // -------------------------------------------------------------
+  getDisruptionAlerts: (params?: {
+    status_filter?: string;
+    severity_filter?: string;
+    alert_type_filter?: string;
+    provenance_filter?: string;
+    search_query?: string;
+    page?: number;
+    page_size?: number;
+  }) => {
+    const sp = new URLSearchParams();
+    if (params?.status_filter) sp.append('status_filter', params.status_filter);
+    if (params?.severity_filter) sp.append('severity_filter', params.severity_filter);
+    if (params?.alert_type_filter) sp.append('alert_type_filter', params.alert_type_filter);
+    if (params?.provenance_filter) sp.append('provenance_filter', params.provenance_filter);
+    if (params?.search_query) sp.append('search_query', params.search_query);
+    if (params?.page) sp.append('page', params.page.toString());
+    if (params?.page_size) sp.append('page_size', params.page_size.toString());
+    const qs = sp.toString();
+    return fetchJson<import('../types').DisruptionAlertsResponse>(`/disruptions/alerts${qs ? `?${qs}` : ''}`);
+  },
+
+  getDisruptionAlertDetail: (alertId: string) =>
+    fetchJson<import('../types').DisruptionAlertDetail>(`/disruptions/alerts/${alertId}`),
+
+  updateDisruptionAlertLifecycle: (alertId: string, payload: import('../types').AlertLifecyclePayload) =>
+    fetchJson<import('../types').DisruptionAlert>(`/disruptions/alerts/${alertId}/lifecycle`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  triggerDisruptionScan: () =>
+    fetchJson<import('../types').DisruptionScanResponse>('/disruptions/scan', {
+      method: 'POST',
+    }),
+
+  getMonitoringSources: () =>
+    fetchJson<import('../types').MonitoringSourceConfig[]>('/disruptions/sources'),
+
+  refreshMonitoringSources: (sourceKeys?: string[]) =>
+    fetchJson<{
+      refreshed_at: string;
+      results: Array<{
+        source_key: string;
+        status: string;
+        is_connected: boolean;
+        message: string;
+        signals_ingested: number;
+      }>;
+    }>('/disruptions/sources/refresh', {
+      method: 'POST',
+      body: JSON.stringify({ source_keys: sourceKeys }),
+    }),
+
+  getAlertAiExplanation: (alertId: string, alertData: any) =>
+    fetchJson<import('../types').AlertAiExplanationResponse>(`/disruptions/alerts/${alertId}/ai-explanation`, {
+      method: 'POST',
+      body: JSON.stringify({ alert_data: alertData }),
+    }),
+
+  downloadDisruptionAlertsCsv: async (alerts: any[], metadata?: any): Promise<void> => {
+    const token = getAuthToken();
+    const res = await fetch(`${API_BASE}/disruptions/export/csv`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ alerts, metadata }),
+    });
+
+    if (!res.ok) {
+      throw new Error(`Failed to download disruption alerts CSV: ${res.statusText}`);
+    }
+
+    const blob = await res.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `reconcile_disruption_alerts_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    window.URL.revokeObjectURL(url);
+    document.body.removeChild(a);
+  },
 };
+
+
+
 

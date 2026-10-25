@@ -30,6 +30,10 @@ from app.api.routes_observability import router as observability_router
 from app.api.routes_governance import router as governance_router
 from app.api.routes_reconciliation import router as reconciliation_router
 from app.api.routes_data_quality import router as data_quality_router
+from app.api.routes_component_sourcing import router as sourcing_router
+from app.api.routes_negotiation_campaigns import router as campaigns_router
+from app.api.routes_intelligence_reports import router as reports_router
+from app.api.routes_disruption_monitoring import router as disruption_monitoring_router
 
 app = FastAPI(
     title="RECONCILE Enterprise Platform",
@@ -52,6 +56,10 @@ app.add_middleware(
 # Register API Routers
 app.include_router(auth_router, prefix=settings.API_V1_STR, tags=["Authentication & Tenant Isolation"])
 app.include_router(components_router, prefix=settings.API_V1_STR, tags=["Component Intelligence & BOM"])
+app.include_router(sourcing_router, prefix=settings.API_V1_STR, tags=["Component Sourcing Intelligence"])
+app.include_router(campaigns_router, prefix=settings.API_V1_STR, tags=["Multi-Agent AI Negotiation Campaigns"])
+app.include_router(reports_router, prefix=settings.API_V1_STR, tags=["Intelligence Reports & Decision Analytics"])
+app.include_router(disruption_monitoring_router, prefix=settings.API_V1_STR, tags=["Disruption Intelligence & Risk Monitoring"])
 app.include_router(rfq_router, prefix=settings.API_V1_STR, tags=["RFQ Broadcast & Quote Normalization"])
 app.include_router(negotiation_router, prefix=settings.API_V1_STR, tags=["Agent-to-Agent Negotiation Engine"])
 app.include_router(agent_activity_router, prefix=settings.API_V1_STR, tags=["Multi-Agent Activity & Observability"])

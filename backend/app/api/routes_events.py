@@ -23,28 +23,52 @@ async def list_risks_for_app(
 ):
     """List detected supply chain risk events formatted for frontend RiskEvent interface."""
     from datetime import datetime, timezone
+    from app.models.disruption_alert import SupplierDisruptionAlert
+
     stmt = (
-        select(DisruptionEvent)
-        .options(selectinload(DisruptionEvent.affected_orders))
-        .order_by(DisruptionEvent.detected_at.desc())
+        select(SupplierDisruptionAlert)
+        .order_by(SupplierDisruptionAlert.created_at.desc())
         .limit(50)
     )
     result = await db.execute(stmt)
-    events = result.scalars().all()
+    alerts = result.scalars().all()
     results = []
+    for alert in alerts:
+        results.append({
+            "id": str(alert.id),
+            "title": alert.title,
+            "category": alert.alert_type.upper(),
+            "severity": alert.severity.upper(),
+            "status": alert.status.upper(),
+            "probability_score": float(alert.confidence_score or 0.85),
+            "impact_score": min(1.0, float(alert.financial_exposure or 50000) / 100000.0),
+            "composite_risk_score": 85.0 if alert.severity in ("critical", "high") else 55.0,
+            "supplier_id": str(alert.supplier_id) if alert.supplier_id else None,
+            "product_id": str(alert.component_id) if alert.component_id else None,
+            "description": alert.evidence_text or f"Alert from {alert.source}: {alert.title}",
+            "root_cause_explanation": alert.evidence_text,
+            "created_at": alert.first_detected_at.isoformat() if alert.first_detected_at else (
+                alert.created_at.isoformat() if alert.created_at else datetime.now(timezone.utc).isoformat()
+            ),
+        })
+
+    ev_stmt = select(DisruptionEvent).order_by(DisruptionEvent.created_at.desc()).limit(20)
+    ev_res = await db.execute(ev_stmt)
+    events = ev_res.scalars().all()
     for ev in events:
         results.append({
             "id": str(ev.id),
-            "title": f"{ev.type.replace('_', ' ').title()} Alert ({ev.source.replace('_', ' ').title()})",
-            "category": ev.type.upper(),
+            "title": ev.title or f"{ev.event_type.replace('_', ' ').title()} Alert",
+            "category": ev.event_type.upper(),
             "severity": ev.severity.upper(),
-            "status": "DETECTED",
+            "status": ev.status.upper(),
             "probability_score": 0.85,
             "impact_score": 0.80,
             "composite_risk_score": 82.5 if ev.severity in ("critical", "high") else 55.0,
-            "description": f"Real-time telemetry detected {ev.severity} disruption from {ev.source} signal.",
-            "created_at": ev.detected_at.isoformat() if ev.detected_at else datetime.now(timezone.utc).isoformat(),
+            "description": f"Real-time telemetry detected {ev.severity} disruption.",
+            "created_at": ev.created_at.isoformat() if ev.created_at else datetime.now(timezone.utc).isoformat(),
         })
+
     return results
 
 
@@ -58,12 +82,11 @@ async def list_disruption_events(
     """List detected disruption and signal events."""
     query = (
         select(DisruptionEvent)
-        .options(selectinload(DisruptionEvent.affected_orders))
-        .order_by(DisruptionEvent.detected_at.desc())
+        .order_by(DisruptionEvent.created_at.desc())
         .limit(limit)
     )
     if event_type:
-        query = query.where(DisruptionEvent.type == event_type)
+        query = query.where(DisruptionEvent.event_type == event_type)
     if severity:
         query = query.where(DisruptionEvent.severity == severity)
 

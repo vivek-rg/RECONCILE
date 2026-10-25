@@ -12,6 +12,9 @@ import {
   UploadCloud,
   X,
   Command,
+  LayoutDashboard,
+  Bot,
+  ShieldCheck,
 } from 'lucide-react';
 import { api } from '../api/client';
 import { SearchResultItem } from '../types';
@@ -91,35 +94,57 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   const quickActions = [
     {
-      id: 'action-rfq',
-      title: 'Create Request for Quotation (RFQ)',
-      subtitle: 'Broadcast mobile hardware specs to verified suppliers',
-      icon: FileText,
-      badge: 'BOM',
+      id: 'action-dashboard',
+      title: 'Executive Intelligence Dashboard',
+      subtitle: 'Company-wide procurement KPIs, category spend & disruption overview',
+      icon: LayoutDashboard,
+      badge: 'WORKSPACE',
       action: () => {
-        onNavigate('rfq');
+        onNavigate('dashboard');
         onClose();
       },
     },
     {
-      id: 'action-scorecards',
-      title: 'Supplier Scorecards & MCDA Priority Weights',
-      subtitle: 'Evaluate OTIF, quality rejections, and configure decision weighting',
+      id: 'action-sourcing',
+      title: 'Component Sourcing & Smartphone BOM',
+      subtitle: 'Hardware bills of materials, RFQ matrix, supplier directory & scorecards',
+      icon: Layers,
+      badge: 'SOURCING',
+      action: () => {
+        onNavigate('sourcing');
+        onClose();
+      },
+    },
+    {
+      id: 'action-negotiations',
+      title: 'AI Negotiation Center',
+      subtitle: 'Autonomous buyer-supplier negotiation sessions, price concessions & transcripts',
+      icon: Bot,
+      badge: 'AI NEGOTIATOR',
+      action: () => {
+        onNavigate('negotiation');
+        onClose();
+      },
+    },
+    {
+      id: 'action-reports',
+      title: 'Intelligence Reports & Scenario Simulator',
+      subtitle: 'MILP solver recommendations, Monte Carlo simulations & 4-way reconciliation',
       icon: Sliders,
       badge: 'INTELLIGENCE',
       action: () => {
-        onNavigate('scorecards');
+        onNavigate('reports');
         onClose();
       },
     },
     {
-      id: 'action-contracts',
-      title: 'Active Supply Contracts & PO Shipments',
-      subtitle: 'Track volume commitments, renewal alerts, and carrier transit',
-      icon: Truck,
-      badge: 'OPERATIONS',
+      id: 'action-governance',
+      title: 'Company Policies & AI Fleet Governance',
+      subtitle: 'Procurement policy guardrails, human approvals, contracts & audit logs',
+      icon: ShieldCheck,
+      badge: 'GOVERNANCE',
       action: () => {
-        onNavigate('contracts-orders');
+        onNavigate('company-policies');
         onClose();
       },
     },

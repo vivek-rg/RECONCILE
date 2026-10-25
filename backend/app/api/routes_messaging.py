@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.session import get_sync_db
+from app.db.session import SessionLocal
 from app.messaging.rfq_generator import generate_rfq_message, generate_rfq_fallback
 from app.messaging.whatsapp_client import send_whatsapp_rfq
 from app.messaging.email_client import send_email_rfq
@@ -85,7 +85,7 @@ async def parse_reply_endpoint(payload: ReplyParseRequest):
 @router.post("/contracts/compliance-check")
 async def contract_check_endpoint(payload: ContractComplianceRequest):
     """Perform keyword/field contract compliance check against master agreement terms."""
-    sync_db = get_sync_db()
+    sync_db = SessionLocal()
     try:
         compliance = check_contract_compliance(
             supplier_id=payload.supplier_id,

@@ -9,20 +9,26 @@ from app.main import app as fastapi_app
 from seed.seed_synthetic import seed_synthetic_data
 from seed.seed_real_suppliers import load_real_suppliers
 from seed.seed_enterprise_demo import seed_enterprise_data
+from seed.seed_phase1_component_sourcing import seed_phase1_sourcing_data
+from seed.seed_phase2_marketplace import seed_phase2_marketplace
 from app.db.session import SessionLocal
 
 
 @pytest.fixture(scope="session", autouse=True)
 def setup_test_database():
     """Ensure database is seeded before running test suite."""
-    Base.metadata.create_all(bind=sync_engine)
-    seed_synthetic_data()
-    load_real_suppliers()
-    db = SessionLocal()
-    try:
-        seed_enterprise_data(db)
-    finally:
-        db.close()
+    is_sqlite = "sqlite" in str(sync_engine.url)
+    if is_sqlite:
+        Base.metadata.create_all(bind=sync_engine)
+        seed_synthetic_data()
+        load_real_suppliers()
+        db = SessionLocal()
+        try:
+            seed_enterprise_data(db)
+            seed_phase1_sourcing_data()
+            seed_phase2_marketplace()
+        finally:
+            db.close()
 
 
 @pytest_asyncio.fixture

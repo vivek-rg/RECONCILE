@@ -325,6 +325,8 @@ class GroqProvider:
     def _generate_offline_fallback(self, messages: List[Dict[str, str]]) -> str:
         """Deterministic, grounded narrative fallback when external LLM is offline."""
         prompt_text = " ".join([m.get("content", "") for m in messages])
+        if "Chief Risk Officer" in prompt_text or "Disruption" in prompt_text or "disruption alert" in prompt_text:
+            return ""
         if "RFQ" in prompt_text or "quotation" in prompt_text:
             return (
                 "Formal RFQ: Please provide your firm commercial quotation for the specified component "

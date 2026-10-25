@@ -9,6 +9,7 @@ import {
   Search,
   Zap,
   Activity,
+  Menu,
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
@@ -19,6 +20,7 @@ interface HeaderProps {
   onOpenCommandPalette?: () => void;
   onOpenCopilot?: () => void;
   onOpenBulkOps?: () => void;
+  onOpenMobileMenu?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -27,6 +29,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenCommandPalette,
   onOpenCopilot,
   onOpenBulkOps,
+  onOpenMobileMenu,
 }) => {
   const { theme, toggleTheme } = useTheme();
   const { user, switchAccount, isBuyer, loading } = useAuth();
@@ -55,6 +58,16 @@ export const Header: React.FC<HeaderProps> = ({
     <header className="h-16 bg-white/90 dark:bg-[#0b1120]/90 border-b border-slate-200/80 dark:border-slate-800/80 px-6 flex items-center justify-between backdrop-blur-md sticky top-0 z-30 transition-colors duration-200">
       {/* Left: Environment Indicator & Global Quick-Actions */}
       <div className="flex items-center gap-3">
+        {onOpenMobileMenu && (
+          <button
+            onClick={onOpenMobileMenu}
+            className="md:hidden p-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition"
+            aria-label="Open navigation menu"
+          >
+            <Menu className="w-4 h-4" />
+          </button>
+        )}
+
         {/* Enterprise Evaluation Environment Badge */}
         <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-700 dark:text-slate-300 shadow-sm">
           <span className="relative flex h-2 w-2">

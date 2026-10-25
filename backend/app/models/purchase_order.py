@@ -2,7 +2,7 @@
 
 from typing import List, Optional
 from datetime import datetime, timezone
-from sqlalchemy import String, Float, Integer, ForeignKey, DateTime
+from sqlalchemy import String, Float, Integer, ForeignKey, DateTime, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, UUIDMixin, TimestampMixin
@@ -12,7 +12,7 @@ class PurchaseOrder(Base, UUIDMixin, TimestampMixin):
     """Purchase Order placed with a supplier."""
     __tablename__ = "purchase_orders"
 
-    supplier_id: Mapped[str] = mapped_column(String(36), ForeignKey("suppliers.id", ondelete="CASCADE"), nullable=False, index=True)
+    supplier_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("suppliers.id", ondelete="CASCADE"), nullable=False, index=True)
     date: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
     # Status: 'draft' | 'placed' | 'confirmed' | 'in_transit' | 'delivered' | 'cancelled' | 'delayed'
     status: Mapped[str] = mapped_column(String(50), default="placed", nullable=False)
@@ -33,8 +33,8 @@ class PurchaseOrderItem(Base, UUIDMixin, TimestampMixin):
     """Line item within a Purchase Order."""
     __tablename__ = "purchase_order_items"
 
-    po_id: Mapped[str] = mapped_column(String(36), ForeignKey("purchase_orders.id", ondelete="CASCADE"), nullable=False, index=True)
-    product_id: Mapped[str] = mapped_column(String(36), ForeignKey("products.id", ondelete="CASCADE"), nullable=False, index=True)
+    po_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("purchase_orders.id", ondelete="CASCADE"), nullable=False, index=True)
+    product_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("products.id", ondelete="CASCADE"), nullable=False, index=True)
     quantity: Mapped[float] = mapped_column(Float, nullable=False)
     price: Mapped[float] = mapped_column(Float, nullable=False)
 

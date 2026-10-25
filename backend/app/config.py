@@ -1,7 +1,10 @@
-"""Application configuration management via Pydantic Settings."""
-
+from pathlib import Path
 from typing import Optional
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_project_root = Path(__file__).resolve().parent.parent.parent
+_default_db = (_project_root / "reconcile.db").resolve()
+
 
 
 class Settings(BaseSettings):
@@ -13,12 +16,12 @@ class Settings(BaseSettings):
     SECRET_KEY: str = "reconcile_secret_key_change_in_production_32_bytes_min"
     API_V1_STR: str = "/api/v1"
 
-    # Database URLs
-    DATABASE_URL: str = "sqlite+aiosqlite:///./reconcile.db"
-    DATABASE_URL_SYNC: str = "sqlite:///./reconcile.db"
+    # Database URLs (Supabase PostgreSQL is the authoritative single source of truth)
+    DATABASE_URL: Optional[str] = None
+    DATABASE_URL_SYNC: Optional[str] = None
 
     # Supabase & PostgreSQL Settings
-    SUPABASE_URL: Optional[str] = "https://rktywbvyfeoigvesdxyb.supabase.co"
+    SUPABASE_URL: str = "https://jryfalzljyviufkdqajg.supabase.co"
     SUPABASE_ANON_KEY: Optional[str] = None
     SUPABASE_SERVICE_ROLE_KEY: Optional[str] = None
 

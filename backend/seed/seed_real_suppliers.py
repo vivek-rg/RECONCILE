@@ -18,8 +18,12 @@ from app.models.audit_log import AuditLog
 def load_real_suppliers(file_path: str = "seed/real_suppliers_template.json") -> int:
     """Load real pilot suppliers from a JSON file into the database."""
     if not os.path.exists(file_path):
-        print(f"Template or input file not found at: {file_path}")
-        return 0
+        alt_path = os.path.join(os.path.dirname(__file__), os.path.basename(file_path))
+        if os.path.exists(alt_path):
+            file_path = alt_path
+        else:
+            print(f"Template or input file not found at: {file_path}")
+            return 0
 
     with open(file_path, "r", encoding="utf-8") as f:
         suppliers_data = json.load(f)

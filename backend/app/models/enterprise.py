@@ -29,6 +29,7 @@ from sqlalchemy import (
     Numeric,
     Text,
     JSON,
+    Uuid,
 )
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 
@@ -105,13 +106,20 @@ class SupplierProfile(Base, UUIDMixin, TimestampMixin):
     name: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     category: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
     location: Mapped[str] = mapped_column(String(255), nullable=False)
+    country: Mapped[str] = mapped_column(String(100), default="India")
+    city: Mapped[str] = mapped_column(String(100), default="Chennai")
     lat: Mapped[float] = mapped_column(Float, nullable=False)
     lng: Mapped[float] = mapped_column(Float, nullable=False)
     tier: Mapped[str] = mapped_column(String(50), default="Tier-1")
     reliability_score: Mapped[float] = mapped_column(Float, default=0.95)
     quality_rating: Mapped[float] = mapped_column(Float, default=94.0)
+    otif_rate_percent: Mapped[float] = mapped_column(Float, default=96.5)
+    defect_rate_ppm: Mapped[float] = mapped_column(Float, default=180.0)
     financial_stability_score: Mapped[float] = mapped_column(Float, default=90.0)
+    is_preferred: Mapped[bool] = mapped_column(Boolean, default=False)
     status: Mapped[str] = mapped_column(String(50), default="active")
+    certifications: Mapped[List[str]] = mapped_column(JSON_TYPE, default=list)
+    audit_evidence_json: Mapped[Dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
     data_provenance: Mapped[str] = mapped_column(String(50), default="seeded_demo")
 
 
@@ -120,17 +128,29 @@ class SupplierCatalogItem(Base, UUIDMixin, TimestampMixin):
     __tablename__ = "supplier_catalog"
 
     supplier_profile_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("supplier_profiles.id", ondelete="CASCADE"), nullable=False, index=True
+        Uuid(as_uuid=False), ForeignKey("supplier_profiles.id", ondelete="CASCADE"), nullable=False, index=True
     )
     component_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("components.id", ondelete="CASCADE"), nullable=False, index=True
+        Uuid(as_uuid=False), ForeignKey("components.id", ondelete="CASCADE"), nullable=False, index=True
     )
+    model_number: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    manufacturer_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    image_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     unit_price: Mapped[float] = mapped_column(Float, nullable=False)
     currency: Mapped[str] = mapped_column(String(10), default="INR")
     lead_time_days: Mapped[int] = mapped_column(Integer, default=7)
     min_order_qty: Mapped[float] = mapped_column(Float, default=1000.0)
     monthly_capacity: Mapped[float] = mapped_column(Float, default=200000.0)
     logistics_cost_per_unit: Mapped[float] = mapped_column(Float, default=15.0)
+    packaging_cost_per_unit: Mapped[float] = mapped_column(Float, default=5.0)
+    insurance_rate_percent: Mapped[float] = mapped_column(Float, default=0.5)
+    tax_rate_percent: Mapped[float] = mapped_column(Float, default=18.0)
+    stock_on_hand: Mapped[float] = mapped_column(Float, default=50000.0)
+    delivery_terms: Mapped[str] = mapped_column(String(50), default="DDP")
+    warranty_months: Mapped[int] = mapped_column(Integer, default=12)
+    specifications_json: Mapped[Dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
+    volume_tiers_json: Mapped[List[Dict[str, Any]]] = mapped_column(JSON_TYPE, default=list)
+    quality_certifications: Mapped[List[str]] = mapped_column(JSON_TYPE, default=list)
     internal_unit_cost: Mapped[Optional[float]] = mapped_column(Float, nullable=True)  # Private seller cost
     floor_margin_percent: Mapped[Optional[float]] = mapped_column(Float, default=12.0)
     payment_terms: Mapped[str] = mapped_column(String(100), default="Net 30")
@@ -141,18 +161,53 @@ class SupplierCatalogItem(Base, UUIDMixin, TimestampMixin):
 SupplierCatalog = SupplierCatalogItem
 
 
+class BuyerShortlist(Base, UUIDMixin, TimestampMixin):
+    """Shortlisted supplier offerings by a buyer for a component."""
+    __tablename__ = "buyer_shortlists"
+
+    buyer_org_id: Mapped[str] = mapped_column(
+        Uuid(as_uuid=False), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    component_id: Mapped[str] = mapped_column(
+        Uuid(as_uuid=False), ForeignKey("components.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    supplier_profile_id: Mapped[str] = mapped_column(
+        Uuid(as_uuid=False), ForeignKey("supplier_profiles.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    catalog_item_id: Mapped[Optional[str]] = mapped_column(
+        Uuid(as_uuid=False), ForeignKey("supplier_catalog.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    tags_json: Mapped[List[str]] = mapped_column(JSON_TYPE, default=list)
+
+
+class SourcingReport(Base, UUIDMixin, TimestampMixin):
+    """Authoritative 14-section Sourcing Comparison Report record."""
+    __tablename__ = "sourcing_reports"
+
+    report_id: Mapped[str] = mapped_column(String(100), unique=True, nullable=False, index=True)
+    buyer_org_id: Mapped[str] = mapped_column(
+        Uuid(as_uuid=False), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    component_id: Mapped[str] = mapped_column(
+        Uuid(as_uuid=False), ForeignKey("components.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    strategy: Mapped[str] = mapped_column(String(50), default="balanced")
+    report_json: Mapped[Dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
+
+
 class SupplierPriority(Base, UUIDMixin, TimestampMixin):
     """Evaluated supplier priority tier based on MCDA deterministic scoring."""
     __tablename__ = "supplier_priorities"
 
     buyer_org_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+        Uuid(as_uuid=False), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
     )
     component_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("components.id", ondelete="CASCADE"), nullable=False, index=True
+        Uuid(as_uuid=False), ForeignKey("components.id", ondelete="CASCADE"), nullable=False, index=True
     )
     supplier_profile_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("supplier_profiles.id", ondelete="CASCADE"), nullable=False, index=True
+        Uuid(as_uuid=False), ForeignKey("supplier_profiles.id", ondelete="CASCADE"), nullable=False, index=True
     )
     priority_tier: Mapped[int] = mapped_column(Integer, default=1)  # 1 (Primary), 2 (Secondary), 3 (Tertiary)
     composite_score: Mapped[float] = mapped_column(Float, nullable=False)
@@ -241,23 +296,81 @@ class Quotation(Base, UUIDMixin, TimestampMixin):
     breakdown_json: Mapped[Dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
 
 
+class NegotiationCampaign(Base, UUIDMixin, TimestampMixin):
+    """Sourcing & Multi-Agent Negotiation Campaign targeting competing suppliers."""
+    __tablename__ = "negotiation_campaigns"
+
+    organization_id: Mapped[str] = mapped_column(
+        Uuid(as_uuid=False), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    component_id: Mapped[str] = mapped_column(
+        Uuid(as_uuid=False), ForeignKey("components.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    target_quantity: Mapped[int] = mapped_column(Integer, default=50000)
+    destination_hub: Mapped[str] = mapped_column(String(255), default="Chennai Logistics Park & Sriperumbudur Hub")
+    required_delivery_date: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    target_unit_price: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    max_acceptable_landed_cost: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    min_quality_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    required_certifications: Mapped[List[str]] = mapped_column(JSON_TYPE, default=list)
+    permitted_negotiation_range_pct: Mapped[float] = mapped_column(Float, default=15.0)
+    allow_supplier_splitting: Mapped[bool] = mapped_column(Boolean, default=False)
+    status: Mapped[str] = mapped_column(String(50), default="draft")  # draft, awaiting_approval, approved, active, completed, cancelled
+    selected_suppliers: Mapped[List[Dict[str, Any]]] = mapped_column(JSON_TYPE, default=list)
+    approval_thresholds_json: Mapped[Dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
+    campaign_summary_json: Mapped[Dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
+    created_by: Mapped[Optional[str]] = mapped_column(Uuid(as_uuid=False), ForeignKey("users.id"), nullable=True)
+    approved_by: Mapped[Optional[str]] = mapped_column(Uuid(as_uuid=False), ForeignKey("users.id"), nullable=True)
+    approved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ScheduledSourcingReview(Base, UUIDMixin, TimestampMixin):
+    """Recurring scheduled sourcing review and price refresh automation."""
+    __tablename__ = "scheduled_sourcing_reviews"
+
+    organization_id: Mapped[str] = mapped_column(
+        Uuid(as_uuid=False), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    component_id: Mapped[Optional[str]] = mapped_column(
+        Uuid(as_uuid=False), ForeignKey("components.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    frequency: Mapped[str] = mapped_column(String(50), default="monthly")  # biweekly, monthly, quarterly
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    last_run_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    next_run_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    settings_json: Mapped[Dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
+    last_report_id: Mapped[Optional[str]] = mapped_column(Uuid(as_uuid=False), nullable=True)
+
+
 class Negotiation(Base, UUIDMixin, TimestampMixin):
     """Autonomous commercial negotiation protocol between Buyer & Seller Agents."""
     __tablename__ = "negotiations"
 
-    rfq_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("rfqs.id", ondelete="CASCADE"), nullable=False, index=True
+    campaign_id: Mapped[Optional[str]] = mapped_column(
+        Uuid(as_uuid=False), ForeignKey("negotiation_campaigns.id", ondelete="CASCADE"), nullable=True, index=True
     )
-    quotation_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("quotations.id", ondelete="CASCADE"), nullable=False, index=True
+    rfq_id: Mapped[Optional[str]] = mapped_column(
+        Uuid(as_uuid=False), ForeignKey("rfqs.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    quotation_id: Mapped[Optional[str]] = mapped_column(
+        Uuid(as_uuid=False), ForeignKey("quotations.id", ondelete="CASCADE"), nullable=True, index=True
     )
     buyer_org_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+        Uuid(as_uuid=False), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
     )
     seller_org_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+        Uuid(as_uuid=False), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    status: Mapped[str] = mapped_column(String(50), default="active")  # 'active' | 'agreed' | 'rejected'
+    supplier_profile_id: Mapped[Optional[str]] = mapped_column(
+        Uuid(as_uuid=False), ForeignKey("supplier_profiles.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    component_id: Mapped[Optional[str]] = mapped_column(
+        Uuid(as_uuid=False), ForeignKey("components.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    status: Mapped[str] = mapped_column(String(50), default="active")  # 'active' | 'agreed' | 'rejected' | 'escalated_to_human' | 'expired'
+    communication_channel: Mapped[str] = mapped_column(String(50), default="simulated_demonstration_agent")
+    is_simulated: Mapped[bool] = mapped_column(Boolean, default=True)
     max_rounds: Mapped[int] = mapped_column(Integer, default=4)
     current_round: Mapped[int] = mapped_column(Integer, default=1)
     target_unit_price: Mapped[float] = mapped_column(Float, nullable=False)
@@ -265,6 +378,11 @@ class Negotiation(Base, UUIDMixin, TimestampMixin):
     current_offered_price: Mapped[float] = mapped_column(Float, nullable=False)
     agreed_unit_price: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     agreed_lead_time: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    landed_cost: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    landed_cost_breakdown: Mapped[Dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
+    current_counteroffer: Mapped[Dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
+    expiry_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    escalation_reason: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     buyer_policy_limits: Mapped[Dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
     seller_policy_limits: Mapped[Dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
 
@@ -274,16 +392,24 @@ class NegotiationMessage(Base, UUIDMixin):
     __tablename__ = "negotiation_messages"
 
     negotiation_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("negotiations.id", ondelete="CASCADE"), nullable=False, index=True
+        Uuid(as_uuid=False), ForeignKey("negotiations.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    sender_type: Mapped[str] = mapped_column(String(50), nullable=False)  # 'buyer_agent' | 'seller_agent'
+    campaign_id: Mapped[Optional[str]] = mapped_column(Uuid(as_uuid=False), nullable=True, index=True)
+    supplier_id: Mapped[Optional[str]] = mapped_column(Uuid(as_uuid=False), nullable=True, index=True)
+    component_id: Mapped[Optional[str]] = mapped_column(Uuid(as_uuid=False), nullable=True, index=True)
+    message_type: Mapped[str] = mapped_column(String(50), default="BUYER_COUNTEROFFER")
+    sender_type: Mapped[str] = mapped_column(String(50), nullable=False)  # 'buyer_agent' | 'seller_agent' | 'buyer_user' | 'seller_user'
     round_number: Mapped[int] = mapped_column(Integer, nullable=False)
     proposed_unit_price: Mapped[float] = mapped_column(Float, nullable=False)
     proposed_quantity: Mapped[float] = mapped_column(Float, nullable=False)
     proposed_lead_time: Mapped[int] = mapped_column(Integer, nullable=False)
+    currency: Mapped[str] = mapped_column(String(10), default="USD")
     message_text: Mapped[str] = mapped_column(Text, nullable=False)
     structured_terms: Mapped[Dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
+    calculation_evidence_json: Mapped[Dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
+    idempotency_key: Mapped[Optional[str]] = mapped_column(String(100), nullable=True, index=True)
     is_auto_generated: Mapped[bool] = mapped_column(Boolean, default=True)
+    is_simulated: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
@@ -294,18 +420,18 @@ class EnterprisePurchaseOrder(Base, UUIDMixin, TimestampMixin):
 
     po_number: Mapped[str] = mapped_column(String(50), unique=True, nullable=False, index=True)
     buyer_org_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+        Uuid(as_uuid=False), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
     )
     seller_org_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+        Uuid(as_uuid=False), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
     )
     supplier_profile_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("supplier_profiles.id", ondelete="CASCADE"), nullable=False, index=True
+        Uuid(as_uuid=False), ForeignKey("supplier_profiles.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    rfq_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
-    quotation_id: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
+    rfq_id: Mapped[Optional[str]] = mapped_column(Uuid(as_uuid=False), nullable=True)
+    quotation_id: Mapped[Optional[str]] = mapped_column(Uuid(as_uuid=False), nullable=True)
     component_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("components.id", ondelete="CASCADE"), nullable=False, index=True
+        Uuid(as_uuid=False), ForeignKey("components.id", ondelete="CASCADE"), nullable=False, index=True
     )
     quantity: Mapped[float] = mapped_column(Float, nullable=False)
     unit_price: Mapped[float] = mapped_column(Float, nullable=False)
@@ -315,8 +441,8 @@ class EnterprisePurchaseOrder(Base, UUIDMixin, TimestampMixin):
     delivery_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     status: Mapped[str] = mapped_column(String(50), default="pending_approval")
     approval_status: Mapped[str] = mapped_column(String(50), default="pending")
-    created_by: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
-    approved_by: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
+    created_by: Mapped[Optional[str]] = mapped_column(Uuid(as_uuid=False), nullable=True)
+    approved_by: Mapped[Optional[str]] = mapped_column(Uuid(as_uuid=False), nullable=True)
 
 
 class ApprovalPolicy(Base, UUIDMixin, TimestampMixin):
@@ -505,10 +631,10 @@ class SupplierPerformanceRecord(Base, UUIDMixin):
     __tablename__ = "supplier_performance_records"
 
     supplier_profile_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("supplier_profiles.id", ondelete="CASCADE"), nullable=False, index=True
+        Uuid(as_uuid=False), ForeignKey("supplier_profiles.id", ondelete="CASCADE"), nullable=False, index=True
     )
     buyer_org_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+        Uuid(as_uuid=False), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
     )
     period_label: Mapped[str] = mapped_column(String(50), nullable=False)  # '2026-Q1', '2026-08'
     otif_rate_percent: Mapped[float] = mapped_column(Float, nullable=False)
@@ -661,16 +787,16 @@ class FinancialReconciliationRecord(Base, UUIDMixin):
 
     reconciliation_id: Mapped[str] = mapped_column(String(100), unique=True, nullable=False, index=True)
     organization_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+        Uuid(as_uuid=False), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
     )
     quotation_id: Mapped[Optional[str]] = mapped_column(
-        String(36), ForeignKey("quotations.id", ondelete="SET NULL"), nullable=True
+        Uuid(as_uuid=False), ForeignKey("quotations.id", ondelete="SET NULL"), nullable=True
     )
     purchase_order_id: Mapped[Optional[str]] = mapped_column(
-        String(36), ForeignKey("enterprise_purchase_orders.id", ondelete="SET NULL"), nullable=True
+        Uuid(as_uuid=False), ForeignKey("enterprise_purchase_orders.id", ondelete="SET NULL"), nullable=True
     )
     shipment_id: Mapped[Optional[str]] = mapped_column(
-        String(36), ForeignKey("shipments.id", ondelete="SET NULL"), nullable=True
+        Uuid(as_uuid=False), ForeignKey("shipments.id", ondelete="SET NULL"), nullable=True
     )
     invoice_number: Mapped[str] = mapped_column(String(100), nullable=False)
     quoted_amount: Mapped[float] = mapped_column(Float, nullable=False)

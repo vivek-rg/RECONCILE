@@ -1,147 +1,179 @@
 import React from 'react';
 import {
   LayoutDashboard,
-  Cpu,
-  Sparkles,
-  ShieldCheck,
-  Zap,
-  History,
-  Building2,
-  Boxes,
   Layers,
-  Send,
   MessageSquare,
-  Activity,
+  FileText,
+  ShieldCheck,
   Package,
-  Target,
+  Send,
   FileCheck,
-  BookOpen,
-  Network,
-  Server,
-  Bot,
-  Receipt,
-  Database,
+  Target,
+  Boxes,
   Terminal,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
+export type PrimaryWorkspace =
+  | 'dashboard'
+  | 'sourcing'
+  | 'negotiation'
+  | 'reports'
+  | 'company-policies'
+  | 'seller-workspace';
+
 export type TabType =
+  | 'dashboard'
+  | 'sourcing'
+  | 'negotiation'
+  | 'reports'
+  | 'company-policies'
   | 'components'
   | 'rfqs'
+  | 'scorecards'
+  | 'suppliers'
   | 'negotiations'
   | 'agent-activity'
-  | 'dashboard'
-  | 'simulator'
   | 'recommendations'
-  | 'governance'
-  | 'executions'
-  | 'audit'
-  | 'suppliers'
-  | 'seller-workspace'
-  | 'scorecards'
-  | 'contracts-orders'
-  | 'decision-ledger'
+  | 'simulator'
   | 'risk-graph'
-  | 'operations'
-  | 'ai-governance'
+  | 'decision-ledger'
   | 'reconciliation'
-  | 'data-quality';
+  | 'reports-hub'
+  | 'governance'
+  | 'ai-governance'
+  | 'contracts-orders'
+  | 'operations'
+  | 'audit'
+  | 'data-quality'
+  | 'executions'
+  | 'seller-workspace';
 
-interface NavItem {
-  id: TabType;
+interface PrimaryNavItem {
+  id: PrimaryWorkspace | TabType;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
+  description: string;
   badge?: number;
-}
-
-interface NavSection {
-  title: string;
-  items: NavItem[];
 }
 
 interface SidebarProps {
   activeTab: TabType;
   setActiveTab: (tab: TabType) => void;
   pendingCount: number;
+  activeRfqCount?: number;
+  activeNegCount?: number;
+  isMobileOpen?: boolean;
+  onCloseMobile?: () => void;
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, pendingCount }) => {
+export const Sidebar: React.FC<SidebarProps> = ({
+  activeTab,
+  setActiveTab,
+  pendingCount,
+  activeRfqCount = 4,
+  activeNegCount = 1,
+  isMobileOpen = false,
+  onCloseMobile,
+}) => {
   const { isBuyer, isSeller, user } = useAuth();
 
-  const buyerNavSections: NavSection[] = [
+  // Determine current active primary workspace from activeTab
+  const getActiveWorkspace = (): string => {
+    if (activeTab === 'dashboard') return 'dashboard';
+    if (['sourcing', 'components', 'rfqs', 'scorecards', 'suppliers'].includes(activeTab)) return 'sourcing';
+    if (['negotiation', 'negotiations', 'agent-activity'].includes(activeTab)) return 'negotiation';
+    if (['reports', 'reports-hub', 'recommendations', 'simulator', 'risk-graph', 'decision-ledger', 'reconciliation'].includes(activeTab)) return 'reports';
+    if (['company-policies', 'governance', 'ai-governance', 'contracts-orders', 'operations', 'audit', 'data-quality', 'executions'].includes(activeTab)) return 'company-policies';
+    if (activeTab === 'seller-workspace') return 'seller-workspace';
+    return 'dashboard';
+  };
+
+  const currentWorkspace = getActiveWorkspace();
+
+  // Exactly 5 Primary Destinations for Buyer OEM
+  const buyerPrimaryNav: PrimaryNavItem[] = [
     {
-      title: 'Executive & Sourcing',
-      items: [
-        { id: 'dashboard', label: 'Executive Dashboard', icon: LayoutDashboard },
-        { id: 'components', label: 'Component Intelligence', icon: Layers },
-        { id: 'rfqs', label: 'RFQ & Quote Matrix', icon: Send },
-        { id: 'scorecards', label: 'Scorecards & MCDA', icon: Target },
-        { id: 'suppliers', label: 'Supplier 360°', icon: Building2 },
-      ],
+      id: 'dashboard',
+      label: 'Dashboard',
+      icon: LayoutDashboard,
+      description: 'Intelligence & Disruption Overview',
     },
     {
-      title: 'Decision & Risk Engine',
-      items: [
-        { id: 'decision-ledger', label: 'Decision Ledger', icon: BookOpen },
-        { id: 'simulator', label: 'Scenario Simulator', icon: Cpu },
-        { id: 'risk-graph', label: 'Risk Dependency Graph', icon: Network },
-        { id: 'recommendations', label: 'AI Recommendations', icon: Sparkles },
-      ],
+      id: 'sourcing',
+      label: 'Component Sourcing',
+      icon: Layers,
+      description: 'Suppliers, RFQs, BOM & Inventory',
+      badge: activeRfqCount > 0 ? activeRfqCount : undefined,
     },
     {
-      title: 'Commerce & Execution',
-      items: [
-        { id: 'negotiations', label: 'Negotiation Center', icon: MessageSquare },
-        { id: 'contracts-orders', label: 'Contracts & Operations', icon: FileCheck },
-        { id: 'reconciliation', label: '4-Way Reconciliation', icon: Receipt },
-        { id: 'executions', label: 'Execution Log', icon: Zap },
-      ],
+      id: 'negotiation',
+      label: 'AI Negotiation',
+      icon: MessageSquare,
+      description: 'Autonomous Buyer Agent & Traces',
+      badge: activeNegCount > 0 ? activeNegCount : undefined,
     },
     {
-      title: 'Governance & Infrastructure',
-      items: [
-        {
-          id: 'governance',
-          label: 'Policy & Approvals',
-          icon: ShieldCheck,
-          badge: pendingCount > 0 ? pendingCount : undefined,
-        },
-        { id: 'ai-governance', label: 'AI Governance', icon: Bot },
-        { id: 'data-quality', label: 'Data Quality', icon: Database },
-        { id: 'agent-activity', label: 'Agent Activity', icon: Activity },
-        { id: 'operations', label: 'Operations & Traces', icon: Server },
-        { id: 'audit', label: 'Audit Trail', icon: History },
-      ],
+      id: 'reports',
+      label: 'Intelligence Reports',
+      icon: FileText,
+      description: 'Recommendations, Risk & Simulation',
+    },
+    {
+      id: 'company-policies',
+      label: 'Company & Policies',
+      icon: ShieldCheck,
+      description: 'Governance, Orders & Operations',
+      badge: pendingCount > 0 ? pendingCount : undefined,
     },
   ];
 
-  const sellerNavSections: NavSection[] = [
+  // Exactly 5 Role-Aware Primary Destinations for Seller Hub
+  const sellerPrimaryNav: PrimaryNavItem[] = [
     {
-      title: 'Commercial Operations',
-      items: [
-        { id: 'seller-workspace', label: 'Catalog & Inventory', icon: Package },
-        { id: 'rfqs', label: 'Incoming RFQs & Quotes', icon: Send },
-        { id: 'contracts-orders', label: 'Contracts & Consignments', icon: FileCheck },
-        { id: 'negotiations', label: 'Negotiation Center', icon: MessageSquare },
-      ],
+      id: 'seller-workspace',
+      label: 'Catalog & Inventory',
+      icon: Package,
+      description: 'Private Catalog & Factory Capacity',
     },
     {
-      title: 'Performance & Audit',
-      items: [
-        { id: 'scorecards', label: 'Performance Scorecard', icon: Target },
-        { id: 'agent-activity', label: 'Seller Agent Activity', icon: Activity },
-        { id: 'operations', label: 'Operations & Telemetry', icon: Server },
-        { id: 'audit', label: 'Governance & Audit', icon: History },
-      ],
+      id: 'rfqs',
+      label: 'Incoming RFQs',
+      icon: Send,
+      description: 'Buyer Requests & Bid Submissions',
+    },
+    {
+      id: 'negotiations',
+      label: 'AI Negotiation',
+      icon: MessageSquare,
+      description: 'Seller Counteroffers & agreed terms',
+    },
+    {
+      id: 'contracts-orders',
+      label: 'Contracts & Orders',
+      icon: FileCheck,
+      description: 'Confirmed POs & Logistics Tracking',
+    },
+    {
+      id: 'scorecards',
+      label: 'Scorecard & Audit',
+      icon: Target,
+      description: 'Delivery Performance & Governance',
     },
   ];
 
-  const sections = isSeller ? sellerNavSections : buyerNavSections;
+  const primaryNavItems = isSeller ? sellerPrimaryNav : buyerPrimaryNav;
 
-  return (
-    <aside className="w-64 bg-white/95 dark:bg-[#0b1120] border-r border-slate-200/90 dark:border-slate-800/80 flex flex-col justify-between shrink-0 select-none transition-colors duration-200 backdrop-blur-md z-20">
+  const handleNavClick = (id: string) => {
+    setActiveTab(id as TabType);
+    if (onCloseMobile) onCloseMobile();
+  };
+
+  const sidebarContent = (
+    <aside className="w-64 h-full bg-white dark:bg-[#0b1120] border-r border-slate-200/90 dark:border-slate-800/80 flex flex-col justify-between shrink-0 select-none transition-colors duration-200 backdrop-blur-md">
       <div className="flex-1 flex flex-col min-h-0">
-        {/* Enterprise Brand Header */}
+        {/* Brand Header */}
         <div className="p-4 border-b border-slate-200/80 dark:border-slate-800/80 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="relative">
@@ -156,79 +188,92 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, pendi
                   RECONCILE
                 </span>
                 <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold bg-cyan-500/10 dark:bg-cyan-400/10 text-cyan-700 dark:text-cyan-300 border border-cyan-500/20">
-                  v3.2
+                  ERP
                 </span>
               </div>
               <div className="text-[10px] font-mono tracking-wider text-slate-500 dark:text-slate-400 font-medium">
-                {isBuyer ? 'OEM Buyer Platform' : 'Tier-1 Supplier Hub'}
+                {isBuyer ? 'OEM Procurement Platform' : 'Tier-1 Supplier Hub'}
               </div>
             </div>
           </div>
+          {onCloseMobile && (
+            <button
+              onClick={onCloseMobile}
+              className="md:hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+              aria-label="Close menu"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
 
         {/* Tenant Scope Card */}
-        <div className="px-3 pt-3 pb-1">
-          <div className="px-3 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800/90 shadow-sm flex items-center justify-between">
+        <div className="px-3 pt-3 pb-2">
+          <div className="px-3 py-2.5 rounded-xl bg-slate-100/90 dark:bg-slate-900/90 border border-slate-200/90 dark:border-slate-800/90 shadow-xs flex items-center justify-between">
             <div className="min-w-0 pr-2">
               <div className="text-[9px] font-mono font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                Active Tenant
+                Active Organization
               </div>
               <div className="font-semibold text-xs text-slate-900 dark:text-slate-200 truncate mt-0.5">
-                {user?.organization_name || (isBuyer ? 'Apex Mobile Tech' : 'Supplier Partner')}
+                {user?.organization_name || (isBuyer ? 'Apex Mobile Technologies' : 'Supplier Partner')}
               </div>
             </div>
             <span className="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-indigo-500/10 dark:bg-indigo-400/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20 shrink-0">
-              {isBuyer ? 'OEM' : 'SELLER'}
+              {isBuyer ? 'BUYER' : 'SELLER'}
             </span>
           </div>
         </div>
 
-        {/* Navigation Groups */}
-        <nav className="p-3 space-y-4 overflow-y-auto flex-1 custom-scrollbar">
-          {sections.map((sec, secIdx) => (
-            <div key={secIdx} className="space-y-0.5">
-              <div className="px-3 py-1 text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 flex items-center justify-between">
-                <span>{sec.title}</span>
-              </div>
-              {sec.items.map((item) => {
-                const Icon = item.icon;
-                const isActive = activeTab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => setActiveTab(item.id)}
-                    className={`w-full group relative flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-all duration-150 cursor-pointer ${
-                      isActive
-                        ? 'bg-gradient-to-r from-cyan-500/15 via-indigo-500/10 to-transparent text-cyan-600 dark:text-cyan-400 font-semibold shadow-sm border border-cyan-500/25'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100/80 dark:hover:bg-slate-800/50'
+        {/* Primary 5-Workspace Navigation */}
+        <div className="px-3 py-1 text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+          Core Workspaces
+        </div>
+        <nav className="p-3 pt-1 space-y-1.5 overflow-y-auto flex-1 custom-scrollbar">
+          {primaryNavItems.map((item) => {
+            const Icon = item.icon;
+            const isSelected = isSeller
+              ? activeTab === item.id
+              : currentWorkspace === item.id;
+
+            return (
+              <button
+                key={item.id}
+                onClick={() => handleNavClick(item.id)}
+                className={`w-full group relative flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all duration-150 cursor-pointer ${
+                  isSelected
+                    ? 'bg-gradient-to-r from-cyan-500/15 via-indigo-500/10 to-transparent text-cyan-700 dark:text-cyan-300 font-semibold shadow-xs border border-cyan-500/30'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100/80 dark:hover:bg-slate-800/60'
+                }`}
+              >
+                {isSelected && (
+                  <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-gradient-to-b from-cyan-400 to-indigo-500" />
+                )}
+                <div className="flex items-start gap-2.5 min-w-0 pr-1">
+                  <Icon
+                    className={`w-4 h-4 shrink-0 mt-0.5 transition-colors ${
+                      isSelected
+                        ? 'text-cyan-600 dark:text-cyan-400'
+                        : 'text-slate-400 dark:text-slate-500 group-hover:text-slate-700 dark:group-hover:text-slate-300'
                     }`}
-                  >
-                    {isActive && (
-                      <span className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r-full bg-gradient-to-b from-cyan-400 to-indigo-500" />
-                    )}
-                    <div className="flex items-center gap-2.5 truncate">
-                      <Icon
-                        className={`w-4 h-4 shrink-0 transition-colors ${
-                          isActive
-                            ? 'text-cyan-600 dark:text-cyan-400'
-                            : 'text-slate-400 dark:text-slate-500 group-hover:text-slate-700 dark:group-hover:text-slate-300'
-                        }`}
-                      />
-                      <span className="truncate">{item.label}</span>
+                  />
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold truncate leading-tight">{item.label}</div>
+                    <div className="text-[10px] text-slate-400 dark:text-slate-500 truncate leading-normal mt-0.5 font-normal">
+                      {item.description}
                     </div>
-                    {item.badge !== undefined && (
-                      <span className="relative flex items-center justify-center">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-60"></span>
-                        <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 shrink-0 font-mono">
-                          {item.badge}
-                        </span>
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
+                  </div>
+                </div>
+
+                {item.badge !== undefined && (
+                  <span className="relative flex items-center justify-center shrink-0">
+                    <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 font-mono">
+                      {item.badge}
+                    </span>
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </nav>
       </div>
 
@@ -254,4 +299,24 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, pendi
       </div>
     </aside>
   );
+
+  return (
+    <>
+      {/* Desktop Persistent Sidebar */}
+      <div className="hidden md:block h-screen">{sidebarContent}</div>
+
+      {/* Mobile Drawer Overlay */}
+      {isMobileOpen && (
+        <div className="fixed inset-0 z-50 md:hidden flex">
+          <div
+            className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"
+            onClick={onCloseMobile}
+          />
+          <div className="relative z-10 h-full">{sidebarContent}</div>
+        </div>
+      )}
+    </>
+  );
 };
+
+export default Sidebar;

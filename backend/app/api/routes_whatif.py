@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 
-from app.db.session import get_async_db, get_sync_db
+from app.db.session import get_async_db, get_sync_db, SessionLocal
 from app.models.supplier import Supplier, SupplierProduct
 from app.optimization.constraints import filter_qualified_suppliers
 from app.optimization.mcda_scoring import score_supplier_candidate
@@ -49,7 +49,7 @@ async def simulate_whatif_scenario(
     db: AsyncSession = Depends(get_async_db),
 ):
     """Run an ephemeral OR-Tools optimization simulation without persisting records."""
-    sync_db = get_sync_db()
+    sync_db = SessionLocal()
     try:
         # 1. Fetch products & suppliers
         all_suppliers = sync_db.query(Supplier).filter(Supplier.status == "active").all()
