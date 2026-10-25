@@ -19,6 +19,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { api } from '../api/client';
+import { formatCurrency } from '../utils/format';
 import {
   DisruptionAlert,
   DisruptionAlertDetail,
@@ -265,7 +266,7 @@ export const DisruptionMonitoringSection: React.FC = () => {
           <div className="p-4 rounded-2xl bg-white/70 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800/80 backdrop-blur-sm">
             <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Total Exposure</span>
             <p className="text-lg font-bold text-rose-600 dark:text-rose-400 mt-0.5">
-              ${(summary.total_financial_exposure_usd / 1000000).toFixed(2)}M
+              {formatCurrency(summary.total_financial_exposure_inr || summary.total_financial_exposure || summary.total_financial_exposure_usd, true)}
             </p>
             <span className="text-[11px] text-slate-500">Across {summary.total_alerts} detected incidents</span>
           </div>
@@ -600,7 +601,7 @@ export const DisruptionMonitoringSection: React.FC = () => {
                     {/* Financial Exposure */}
                     <td className="py-3 px-4">
                       <span className="font-bold text-slate-900 dark:text-white">
-                        ${alert.financial_exposure.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        {formatCurrency(alert.financial_exposure)}
                       </span>
                       {alert.affected_quantity ? (
                         <p className="text-[10px] text-slate-500">
@@ -719,7 +720,7 @@ export const DisruptionMonitoringSection: React.FC = () => {
                   <div>
                     <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Financial Exposure</span>
                     <p className="text-sm font-bold text-rose-600 dark:text-rose-400 mt-0.5">
-                      ${alertDetail.financial_exposure.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                      {formatCurrency(alertDetail.financial_exposure)}
                     </p>
                   </div>
                 </div>
@@ -767,7 +768,7 @@ export const DisruptionMonitoringSection: React.FC = () => {
                             <div className="grid grid-cols-3 gap-2 text-[11px] text-slate-500 mt-2">
                               <div>
                                 <span className="block text-[9px] uppercase text-slate-400">Unit Price</span>
-                                <span className="font-semibold text-slate-800 dark:text-slate-200 font-mono">${alt.unit_price.toFixed(2)}</span>
+                                <span className="font-semibold text-slate-800 dark:text-slate-200 font-mono">{formatCurrency(alt.unit_price)}</span>
                               </div>
                               <div>
                                 <span className="block text-[9px] uppercase text-slate-400">Lead Time</span>

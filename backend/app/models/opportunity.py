@@ -30,7 +30,7 @@ class Opportunity(Base, TimestampMixin):
     status: Mapped[OpportunityStatus] = mapped_column(SQLEnum(OpportunityStatus), default=OpportunityStatus.IDENTIFIED, nullable=False)
     
     estimated_annual_savings: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
-    currency: Mapped[str] = mapped_column(String(10), default="USD", nullable=False)
+    currency: Mapped[str] = mapped_column(String(10), default="INR", nullable=False)
     confidence_score: Mapped[float] = mapped_column(Float, default=0.85, nullable=False)  # 0.0 to 1.0
     implementation_effort: Mapped[str] = mapped_column(String(50), default="LOW")         # LOW, MEDIUM, HIGH
     

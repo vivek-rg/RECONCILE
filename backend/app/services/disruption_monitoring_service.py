@@ -50,6 +50,11 @@ def sanitize_csv_cell(value: Any) -> str:
     return val_str
 
 
+# Configurable Heuristic Risk Exposure Assumptions (Explicitly labelled estimation models, NOT balance sheet realized losses)
+LEAD_TIME_BUFFER_COST_RATE: float = 0.25  # 25% buffer inventory expediting & premium air-freight holding factor
+CONCENTRATION_RISK_EXPOSURE_RATE: float = 0.40  # 40% disruption exposure risk factor on concentrated sole-source volume
+
+
 # Standard Monitoring Source Definitions
 DEFAULT_MONITORING_SOURCES: List[Dict[str, Any]] = [
     {
@@ -66,15 +71,16 @@ DEFAULT_MONITORING_SOURCES: List[Dict[str, Any]] = [
     },
     {
         "source_key": "curated_logistics_feed",
-        "display_name": "Verified Port & Freight Corridor Feed",
+        "display_name": "Regional Port & Freight Corridor Feed",
         "category": "logistics_feed",
-        "status": "operational",
-        "is_connected": True,
+        "status": "unconfigured",
+        "is_connected": False,
         "endpoint_url": "https://logistics.reconcile.internal/feed",
         "refresh_interval_minutes": 120,
         "retry_limit": 3,
         "timeout_seconds": 15,
         "rate_limit_rpm": 30,
+        "last_error_message": "No live commercial freight telemetry API key (Freightos/MarineTraffic) configured in environment. Operating in unconfigured demonstration state.",
     },
     {
         "source_key": "supplier_catalog_watcher",
@@ -216,7 +222,7 @@ def discover_alternative_suppliers(
             "location": supp.location,
             "country": supp.country or "India",
             "unit_price": float(cat_item.unit_price),
-            "currency": cat_item.currency or "USD",
+            "currency": cat_item.currency or "INR",
             "lead_time_days": cat_item.lead_time_days,
             "monthly_capacity": float(cat_item.monthly_capacity),
             "reliability_score": float(supp.reliability_score),
@@ -330,13 +336,13 @@ def scan_and_ingest_supplier_signals(
                 "current_quoted_price": quoted_price,
                 "price_delta": round(quoted_price - baseline_price, 2),
                 "deviation_percent": deviation_pct,
-                "currency": item.currency or "USD",
+                "currency": item.currency or "INR",
                 "affected_po_count": len(relevant_pos),
                 "formula": "((Quoted Price - Target Price) / Target Price) * 100",
             }
 
             rec_action = (
-                f"Initiate renegotiation campaign targeting {supp.name} to revert price delta (${quoted_price - baseline_price:.2f}/unit), "
+                f"Initiate renegotiation campaign targeting {supp.name} to revert price delta (₹{quoted_price - baseline_price:.2f}/unit), "
                 f"or reallocate quota to {alternatives[0]['supplier_name'] if alternatives else 'secondary suppliers'}."
             )
 
@@ -354,10 +360,10 @@ def scan_and_ingest_supplier_signals(
                 "baseline_value": Decimal(str(baseline_price)),
                 "observed_value": Decimal(str(quoted_price)),
                 "deviation_percent": Decimal(str(deviation_pct)),
-                "metric_unit": f"{item.currency or 'USD'}/unit",
+                "metric_unit": f"{item.currency or 'INR'}/unit",
                 "affected_quantity": affected_qty,
                 "financial_exposure": Decimal(str(max(0.0, financial_exposure))),
-                "evidence_text": f"{supp.name} updated quote to ${quoted_price:.2f}/unit (+{deviation_pct:.1f}% vs baseline target ${baseline_price:.2f}).",
+                "evidence_text": f"{supp.name} updated quote to ₹{quoted_price:.2f}/unit (+{deviation_pct:.1f}% vs baseline target ₹{baseline_price:.2f}).",
                 "evidence_json": evidence,
                 "recommended_action": rec_action,
                 "alternative_suppliers_json": alternatives,
@@ -392,7 +398,7 @@ def scan_and_ingest_supplier_signals(
             relevant_pos = [p for p in pos if str(p.component_id) == str(comp.id) and str(p.supplier_profile_id) == str(supp.id)]
             affected_qty = sum(p.quantity for p in relevant_pos) or 25000
             unit_price = float(item.unit_price)
-            financial_exposure = round(affected_qty * unit_price * 0.25, 2)  # 25% disruption buffer cost
+            financial_exposure = round(affected_qty * unit_price * LEAD_TIME_BUFFER_COST_RATE, 2)  # Configurable buffer expediting assumption
 
             alternatives = discover_alternative_suppliers(db, str(comp.id), str(supp.id))
             fingerprint = calculate_alert_fingerprint(str(org_uuid), str(supp.id), str(comp.id), "lead_time_increase")
@@ -405,6 +411,7 @@ def scan_and_ingest_supplier_signals(
                 "lead_time_delta_days": lead_time_delta,
                 "deviation_percent": deviation_pct,
                 "factory_capacity_units": float(item.monthly_capacity),
+                "exposure_methodology": "Heuristic estimate: affected_quantity * unit_price * 25% buffer expediting factor. Planning estimate, not an actual financial loss.",
             }
 
             rec_action = (
@@ -578,6 +585,7 @@ def scan_and_ingest_supplier_signals(
                     "total_category_spend": round(total_cat_spend, 2),
                     "concentration_share_percent": share_pct,
                     "policy_concentration_ceiling": 40.0,
+                    "exposure_methodology": "Heuristic estimate: annual category spend * 40% concentration risk factor. Planning estimate, not an actual financial loss.",
                 }
                 alert_dict = {
                     "organization_id": org_uuid,
@@ -594,7 +602,7 @@ def scan_and_ingest_supplier_signals(
                     "deviation_percent": Decimal(str(round(share_pct - 40.0, 2))),
                     "metric_unit": "% spend share",
                     "affected_quantity": 100000,
-                    "financial_exposure": Decimal(str(round(s_spend * 0.40, 2))),
+                    "financial_exposure": Decimal(str(round(s_spend * CONCENTRATION_RISK_EXPOSURE_RATE, 2))),
                     "evidence_text": f"Supplier commands {share_pct:.1f}% of {cat} procurement spend (Policy ceiling: 40.0%).",
                     "evidence_json": evidence,
                     "recommended_action": f"Diversify {cat} awards by issuing multi-supplier quotas in upcoming negotiation campaigns.",
@@ -807,6 +815,10 @@ def get_disruption_alerts(
             "active_open_alerts": open_count,
             "resolved_alerts": resolved_count,
             "total_financial_exposure_usd": round(total_exposure, 2),
+            "total_financial_exposure_inr": round(total_exposure, 2),
+            "total_financial_exposure": round(total_exposure, 2),
+            "currency": "INR",
+            "exposure_model_note": "Estimated financial exposure calculated using configurable heuristic buffer models (25% lead-time buffer cost factor, 40% sole-source concentration vulnerability factor). Does not represent an actual balance-sheet loss.",
         },
         "alerts": results,
     }
@@ -1015,15 +1027,16 @@ def refresh_monitoring_sources(
 
             elif src.source_key == "curated_logistics_feed":
                 src.last_successful_refresh = now
-                src.status = "operational"
-                src.last_error_message = None
+                src.status = "unconfigured"
+                src.is_connected = False
+                src.last_error_message = "No live commercial freight telemetry API key (Freightos/MarineTraffic) configured in environment. Operating in unconfigured demonstration state."
                 refresh_results.append({
                     "source_key": src.source_key,
                     "display_name": src.display_name,
-                    "status": "operational",
-                    "is_connected": True,
-                    "signals_ingested": 1,
-                    "message": "Verified maritime and rail logistics freight corridor feed synced.",
+                    "status": "unconfigured",
+                    "is_connected": False,
+                    "signals_ingested": 0,
+                    "message": "Source unconfigured: No live commercial freight telemetry API key (Freightos/MarineTraffic) configured in environment.",
                 })
 
             else:
@@ -1146,7 +1159,7 @@ ALERT DATA:
 - **Baseline Value**: {baseline} {alert_data.get('metric_unit', '')}
 - **Observed Telemetry**: {observed} {alert_data.get('metric_unit', '')}
 - **Deviation**: {dev_pct:+.1f}% vs baseline
-- **Estimated Financial Exposure**: ${exposure:,.2f} USD
+- **Estimated Financial Exposure (Buffer Model)**: ₹{exposure:,.2f} INR (Planning estimate, not realized loss)
 
 ## Recommended Mitigation Strategy
 - {rec_action}
@@ -1191,7 +1204,7 @@ def export_alerts_csv(alerts: List[Dict[str, Any]], metadata: Dict[str, Any]) ->
         sanitize_csv_cell("Baseline"),
         sanitize_csv_cell("Observed"),
         sanitize_csv_cell("Deviation (%)"),
-        sanitize_csv_cell("Financial Exposure ($)"),
+        sanitize_csv_cell("Estimated Financial Exposure (₹)"),
         sanitize_csv_cell("Provenance"),
         sanitize_csv_cell("Source"),
         sanitize_csv_cell("Confidence"),

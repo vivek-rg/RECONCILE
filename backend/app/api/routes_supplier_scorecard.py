@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from pydantic import BaseModel, Field
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, desc
+from sqlalchemy import select, desc, cast, String
 
 from app.db.session import get_db
 from app.models.enterprise import (
@@ -79,10 +79,10 @@ async def list_supplier_scorecards(
     for sp in profiles:
         # Fetch historical records
         records_query = select(SupplierPerformanceRecord).where(
-            SupplierPerformanceRecord.supplier_profile_id == str(sp.id)
+            cast(SupplierPerformanceRecord.supplier_profile_id, String) == str(sp.id)
         )
         if buyer_org_id:
-            records_query = records_query.where(SupplierPerformanceRecord.buyer_org_id == buyer_org_id)
+            records_query = records_query.where(cast(SupplierPerformanceRecord.buyer_org_id, String) == str(buyer_org_id))
         
         rec_res = await db.execute(records_query.order_by(desc(SupplierPerformanceRecord.period_label)))
         history = rec_res.scalars().all()
@@ -140,7 +140,7 @@ async def get_priority_weights(
     db: AsyncSession = Depends(get_db),
 ):
     """Retrieves current priority weights for an organization."""
-    res = await db.execute(select(PriorityWeights).where(PriorityWeights.org_id == org_id))
+    res = await db.execute(select(PriorityWeights).where(cast(PriorityWeights.org_id, String) == str(org_id)))
     weights = res.scalars().first()
     if not weights:
         return {
@@ -179,7 +179,7 @@ async def update_priority_weights_and_recalculate(
     db: AsyncSession = Depends(get_db),
 ):
     """Updates priority weights and triggers immediate MCDA recalculation across all suppliers."""
-    res = await db.execute(select(PriorityWeights).where(PriorityWeights.org_id == payload.org_id))
+    res = await db.execute(select(PriorityWeights).where(cast(PriorityWeights.org_id, String) == str(payload.org_id)))
     record = res.scalars().first()
     if not record:
         record = PriorityWeights(
@@ -198,7 +198,7 @@ async def update_priority_weights_and_recalculate(
     record.weight_switching_cost = payload.weight_switching_cost
 
     # Fetch all components and suppliers to run MCDA recalculation
-    comp_res = await db.execute(select(Component).where(Component.organization_id == payload.org_id))
+    comp_res = await db.execute(select(Component).where(cast(Component.organization_id, String) == str(payload.org_id)))
     components = comp_res.scalars().all()
 
     weight_dict = {

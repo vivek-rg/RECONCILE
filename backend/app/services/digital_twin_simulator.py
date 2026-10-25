@@ -15,7 +15,13 @@ import uuid
 from sqlalchemy.orm import Session
 
 from app.models.supplier import Supplier, SupplierProduct
-from app.models.enterprise import Component, EnterprisePurchaseOrder as PurchaseOrder, Quotation
+from app.models.enterprise import (
+    Component,
+    EnterprisePurchaseOrder as PurchaseOrder,
+    Quotation,
+    SupplierProfile,
+    SupplierCatalogItem,
+)
 from app.services.pricing_calculation_engine import PricingCalculationEngine
 
 
@@ -85,7 +91,19 @@ class DigitalTwinSimulator:
             scenario_type = "price_shock"
 
         # 1. Gather baseline entities
-        suppliers = self.db.query(Supplier).filter(Supplier.status == "active").all()
+        suppliers = []
+        try:
+            suppliers = self.db.query(SupplierProfile).filter(SupplierProfile.status == "active").all()
+        except Exception:
+            pass
+
+        is_enterprise_supplier = bool(suppliers)
+        if not suppliers:
+            try:
+                suppliers = self.db.query(Supplier).filter(Supplier.status == "active").all()
+            except Exception:
+                suppliers = []
+
         components = self.db.query(Component).all()
         pos = self.db.query(PurchaseOrder).filter(PurchaseOrder.status.in_(["PENDING", "APPROVED", "IN_TRANSIT"])).all()
 
@@ -98,40 +116,66 @@ class DigitalTwinSimulator:
         total_units = 0.0
         weighted_lead_time = 0.0
 
-        for supp in suppliers:
-            prods = supp.supplier_products[:2]
-            if not prods:
-                clean = str(supp.id).replace("-", "")
-                prods = self.db.query(SupplierProduct).filter(
-                    (SupplierProduct.supplier_id == supp.id) |
-                    (SupplierProduct.supplier_id == clean) |
-                    (SupplierProduct.supplier_id == str(uuid.UUID(clean)))
+        if is_enterprise_supplier:
+            for supp in suppliers:
+                cat_items = self.db.query(SupplierCatalogItem).filter(
+                    SupplierCatalogItem.supplier_profile_id == supp.id
                 ).limit(2).all()
+                for cat in cat_items:
+                    units = 1000.0
+                    u_price = float(cat.unit_price) if cat.unit_price else 800.0
+                    lead_days = int(cat.lead_time_days) if cat.lead_time_days else 7
+                    cost = units * u_price
+                    base_spend += cost
+                    total_units += units
+                    weighted_lead_time += lead_days * units
+                    current_allocations.append({
+                        "supplier_id": str(supp.id),
+                        "supplier_name": supp.name,
+                        "product_id": str(cat.component_id),
+                        "allocated_units": units,
+                        "unit_price": u_price,
+                        "total_cost": round(cost, 2),
+                        "lead_time_days": lead_days,
+                    })
+        else:
+            for supp in suppliers:
+                prods = getattr(supp, "supplier_products", [])[:2]
+                if not prods:
+                    clean = str(supp.id).replace("-", "")
+                    try:
+                        prods = self.db.query(SupplierProduct).filter(
+                            (SupplierProduct.supplier_id == supp.id) |
+                            (SupplierProduct.supplier_id == clean) |
+                            (SupplierProduct.supplier_id == str(uuid.UUID(clean)))
+                        ).limit(2).all()
+                    except Exception:
+                        prods = []
 
-            for sp in prods:
-                units = 1000.0
-                cost = units * sp.price
-                base_spend += cost
-                total_units += units
-                weighted_lead_time += sp.lead_time_days * units
-                current_allocations.append({
-                    "supplier_id": supp.id,
-                    "supplier_name": supp.name,
-                    "product_id": sp.product_id,
-                    "allocated_units": units,
-                    "unit_price": sp.price,
-                    "total_cost": round(cost, 2),
-                    "lead_time_days": sp.lead_time_days,
-                })
+                for sp in prods:
+                    units = 1000.0
+                    cost = units * sp.price
+                    base_spend += cost
+                    total_units += units
+                    weighted_lead_time += sp.lead_time_days * units
+                    current_allocations.append({
+                        "supplier_id": str(supp.id),
+                        "supplier_name": supp.name,
+                        "product_id": str(sp.product_id),
+                        "allocated_units": units,
+                        "unit_price": sp.price,
+                        "total_cost": round(cost, 2),
+                        "lead_time_days": sp.lead_time_days,
+                    })
 
         # Select target_supp that has active allocations
         allocated_supplier_ids = {a["supplier_id"] for a in current_allocations}
         if target_supplier_id and target_supplier_id in allocated_supplier_ids:
-            target_supp = next((s for s in suppliers if s.id == target_supplier_id), suppliers[0])
+            target_supp = next((s for s in suppliers if str(s.id) == str(target_supplier_id)), suppliers[0])
         else:
-            target_supp = next((s for s in suppliers if s.id in allocated_supplier_ids), suppliers[0])
+            target_supp = next((s for s in suppliers if str(s.id) in allocated_supplier_ids), suppliers[0])
 
-        target_comp = next((c for c in components if c.id == target_component_id), components[0] if components else None)
+        target_comp = next((c for c in components if str(c.id) == str(target_component_id)), components[0] if components else None)
 
         avg_lead_time = weighted_lead_time / max(total_units, 1.0)
         avg_cost = base_spend / max(total_units, 1.0)
@@ -159,16 +203,17 @@ class DigitalTwinSimulator:
         scenario_service_level = 98.5
         scenario_risk = 0.22
 
+        target_supp_id_str = str(target_supp.id)
         if scenario_type == "price_shock":
             mult = 1.0 + (magnitude_pct / 100.0)
-            affected_suppliers.append({"supplier_id": target_supp.id, "name": target_supp.name, "impact": f"Price increased by {magnitude_pct}%"})
+            affected_suppliers.append({"supplier_id": target_supp_id_str, "name": target_supp.name, "impact": f"Price increased by {magnitude_pct}%"})
             if target_comp:
-                affected_components.append({"component_id": target_comp.id, "name": target_comp.name, "impact": f"Unit cost surge to +{magnitude_pct}%"})
+                affected_components.append({"component_id": str(target_comp.id), "name": target_comp.name, "impact": f"Unit cost surge to +{magnitude_pct}%"})
             
             # Recalculate spend
             new_spend = 0.0
             for alloc in scenario_allocations:
-                if alloc["supplier_id"] == target_supp.id:
+                if alloc["supplier_id"] == target_supp_id_str:
                     alloc["unit_price"] = round(alloc["unit_price"] * mult, 2)
                     alloc["total_cost"] = round(alloc["allocated_units"] * alloc["unit_price"], 2)
                 new_spend += alloc["total_cost"]
@@ -176,26 +221,26 @@ class DigitalTwinSimulator:
             scenario_risk = min(0.95, scenario_risk + 0.25)
 
         elif scenario_type == "supplier_failure":
-            affected_suppliers.append({"supplier_id": target_supp.id, "name": target_supp.name, "impact": "Total operational shutdown / Force Majeure"})
+            affected_suppliers.append({"supplier_id": target_supp_id_str, "name": target_supp.name, "impact": "Total operational shutdown / Force Majeure"})
             for alloc in scenario_allocations:
-                if alloc["supplier_id"] == target_supp.id:
+                if alloc["supplier_id"] == target_supp_id_str:
                     alloc["allocated_units"] = 0.0
                     alloc["total_cost"] = 0.0
-            lost_units = sum(a["allocated_units"] for a in current_allocations if a["supplier_id"] == target_supp.id)
+            lost_units = sum(a["allocated_units"] for a in current_allocations if a["supplier_id"] == target_supp_id_str)
             scenario_service_level = round(max(10.0, 98.5 * (1.0 - (lost_units / max(total_units, 1.0)))), 1)
             scenario_risk = 0.88
             if target_comp:
-                affected_components.append({"component_id": target_comp.id, "name": target_comp.name, "impact": f"Supply deficit of {lost_units} units"})
+                affected_components.append({"component_id": str(target_comp.id), "name": target_comp.name, "impact": f"Supply deficit of {lost_units} units"})
 
         elif scenario_type == "lead_time_increase":
-            affected_suppliers.append({"supplier_id": target_supp.id, "name": target_supp.name, "impact": f"Lead time delayed by +{lead_time_added_days} days"})
+            affected_suppliers.append({"supplier_id": target_supp_id_str, "name": target_supp.name, "impact": f"Lead time delayed by +{lead_time_added_days} days"})
             scenario_lead_time += lead_time_added_days
             scenario_service_level = max(60.0, scenario_service_level - 18.0)
             scenario_risk = 0.65
 
         elif scenario_type == "freight_increase":
             freight_mult = 1.0 + (magnitude_pct / 100.0)
-            affected_suppliers.append({"supplier_id": target_supp.id, "name": target_supp.name, "impact": f"Global freight & logistics cost +{magnitude_pct}%"})
+            affected_suppliers.append({"supplier_id": target_supp_id_str, "name": target_supp.name, "impact": f"Global freight & logistics cost +{magnitude_pct}%"})
             scenario_spend = round(base_spend * (1.0 + (magnitude_pct * 0.08 / 100.0)), 2)
             scenario_risk = 0.45
 
@@ -206,17 +251,18 @@ class DigitalTwinSimulator:
             scenario_risk = 0.55
 
         else: # Generic disruption
-            affected_suppliers.append({"supplier_id": target_supp.id, "name": target_supp.name, "impact": f"Disruption mode: {scenario_type}"})
+            affected_suppliers.append({"supplier_id": target_supp_id_str, "name": target_supp.name, "impact": f"Disruption mode: {scenario_type}"})
             scenario_risk = 0.70
             scenario_service_level = 75.0
 
         # Filter affected POs
         for po in pos:
-            if po.supplier_id == target_supp.id:
+            p_supp_id = str(getattr(po, "supplier_profile_id", getattr(po, "supplier_id", "")))
+            if p_supp_id == target_supp_id_str:
                 affected_pos.append({
                     "po_number": po.po_number,
-                    "supplier_id": po.supplier_id,
-                    "total_amount": po.total_amount,
+                    "supplier_id": p_supp_id,
+                    "total_amount": float(po.total_amount),
                     "status": po.status,
                     "risk_flag": "High Vulnerability",
                 })
@@ -237,15 +283,15 @@ class DigitalTwinSimulator:
         )
 
         # 3. Compute Deterministic OPTIMIZED STATE (Mitigation Allocation)
-        alt_suppliers = [s for s in suppliers if s.id != target_supp.id]
+        alt_suppliers = [s for s in suppliers if str(s.id) != target_supp_id_str]
         optimized_allocations = []
         opt_spend = 0.0
         deficit_to_reallocate = 0.0
 
         if scenario_type == "supplier_failure":
             optimized_allocations = [dict(a) for a in scenario_allocations]
-            deficit_to_reallocate = sum(a["allocated_units"] for a in current_allocations if a["supplier_id"] == target_supp.id)
-            alt_allocs = [a for a in optimized_allocations if a["supplier_id"] != target_supp.id]
+            deficit_to_reallocate = sum(a["allocated_units"] for a in current_allocations if a["supplier_id"] == target_supp_id_str)
+            alt_allocs = [a for a in optimized_allocations if a["supplier_id"] != target_supp_id_str]
             if alt_allocs and deficit_to_reallocate > 0:
                 quota_per_alt = deficit_to_reallocate / len(alt_allocs)
                 for a in alt_allocs:
@@ -255,8 +301,8 @@ class DigitalTwinSimulator:
             opt_spend = sum(a["total_cost"] for a in optimized_allocations)
         elif scenario_type == "price_shock":
             optimized_allocations = [dict(a) for a in scenario_allocations]
-            target_allocs = [a for a in optimized_allocations if a["supplier_id"] == target_supp.id]
-            alt_allocs = [a for a in optimized_allocations if a["supplier_id"] != target_supp.id]
+            target_allocs = [a for a in optimized_allocations if a["supplier_id"] == target_supp_id_str]
+            alt_allocs = [a for a in optimized_allocations if a["supplier_id"] != target_supp_id_str]
 
             reallocated_total = 0.0
             for a in target_allocs:

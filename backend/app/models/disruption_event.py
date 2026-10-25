@@ -40,33 +40,78 @@ class DisruptionEvent(Base, UUIDMixin):
     def source(self) -> str:
         return (self.parameters or {}).get("source", "telemetry_feed")
 
+    @source.setter
+    def source(self, value: str):
+        if self.parameters is None:
+            self.parameters = {}
+        self.parameters["source"] = value
+
     @property
     def detected_at(self) -> datetime:
         return self.created_at
+
+    @detected_at.setter
+    def detected_at(self, value: datetime):
+        self.created_at = value
 
     @property
     def data_provenance(self) -> str:
         return (self.parameters or {}).get("data_provenance", "synthetic")
 
+    @data_provenance.setter
+    def data_provenance(self, value: str):
+        if self.parameters is None:
+            self.parameters = {}
+        self.parameters["data_provenance"] = value
+
     @property
     def location_lat(self) -> Optional[float]:
         return (self.parameters or {}).get("lat")
+
+    @location_lat.setter
+    def location_lat(self, value: Optional[float]):
+        if self.parameters is None:
+            self.parameters = {}
+        self.parameters["lat"] = value
 
     @property
     def location_lng(self) -> Optional[float]:
         return (self.parameters or {}).get("lng")
 
+    @location_lng.setter
+    def location_lng(self, value: Optional[float]):
+        if self.parameters is None:
+            self.parameters = {}
+        self.parameters["lng"] = value
+
     @property
     def radius_km(self) -> float:
         return (self.parameters or {}).get("radius_km", 100.0)
+
+    @radius_km.setter
+    def radius_km(self, value: float):
+        if self.parameters is None:
+            self.parameters = {}
+        self.parameters["radius_km"] = value
 
     @property
     def raw_payload_json(self) -> Dict[str, Any]:
         return self.parameters or {}
 
+    @raw_payload_json.setter
+    def raw_payload_json(self, value: Dict[str, Any]):
+        if self.parameters is None:
+            self.parameters = {}
+        if isinstance(value, dict):
+            self.parameters.update(value)
+
     @property
     def updated_at(self) -> datetime:
         return self.created_at
+
+    @updated_at.setter
+    def updated_at(self, value: datetime):
+        pass
 
     # Bidirectional relationships
     affected_orders: Mapped[List["AffectedOrder"]] = relationship(

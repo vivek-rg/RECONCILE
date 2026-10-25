@@ -37,7 +37,7 @@ class PurchaseOrder(Base, TimestampMixin):
     actual_delivery_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
     
     total_amount: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
-    currency: Mapped[str] = mapped_column(String(10), default="USD", nullable=False)
+    currency: Mapped[str] = mapped_column(String(10), default="INR", nullable=False)
     destination_location_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("locations.id"), nullable=True)
     notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 

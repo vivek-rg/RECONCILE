@@ -132,8 +132,8 @@ def generate_sourcing_analysis_report(
             })
             continue
 
-        # Deterministic Landed Cost Calculation (Air Freight $1.80, 7.5% Duty, 18% GST)
-        freight_per_unit = 1.80
+        # Deterministic Landed Cost Calculation (Logistics Freight ₹25.00/unit, 7.5% Customs Duty, 18% IGST)
+        freight_per_unit = 25.00
         customs_duty_rate = 0.075
         tax_rate = 0.18
 
@@ -177,7 +177,7 @@ def generate_sourcing_analysis_report(
             "location": supp.location,
             "country": supp.country or "Global",
             "quoted_unit_price": unit_price,
-            "currency": item.currency or "USD",
+            "currency": item.currency or "INR",
             "moq": moq,
             "lead_time_days": lead_time,
             "otif_rate_percent": otif,
@@ -216,8 +216,8 @@ def generate_sourcing_analysis_report(
     selection_rationale = (
         f"Top-ranked supplier '{winner['supplier_name']}' scored {winner['scores']['composite_score']:.1f}/100 "
         f"under the '{strategy.replace('_', ' ').title()}' strategy. It provides a quoted unit price of "
-        f"${winner['quoted_unit_price']:.2f} ({winner['lead_time_days']}d lead time) with {winner['otif_rate_percent']}% OTIF reliability, "
-        f"resulting in an effective landed cost of ${winner['landed_cost']['effective_landed_unit_cost']:.2f}/unit."
+        f"₹{winner['quoted_unit_price']:,.2f} ({winner['lead_time_days']}d lead time) with {winner['otif_rate_percent']}% OTIF reliability, "
+        f"resulting in an effective landed cost of ₹{winner['landed_cost']['effective_landed_unit_cost']:,.2f}/unit."
         if winner else "No eligible suppliers found satisfying mandatory constraints."
     )
 
@@ -238,7 +238,8 @@ def generate_sourcing_analysis_report(
             "weights": weights,
             "batch_quantity": batch_quantity,
             "destination_hub": destination_hub,
-            "currency": "USD",
+            "currency": "INR",
+            "calculation_assumptions": "Standardized to Indian Rupees (INR / ₹). Statutory model uses ₹25.00/unit logistics freight, 7.5% Basic Customs Duty (Customs Tariff Act), and 18.0% IGST under Section 3(7).",
         },
         "summary": {
             "eligible_candidates_count": len(candidates),
@@ -352,7 +353,7 @@ def generate_negotiation_performance_report(
             "latest_offer_unit": agreed_p if agreed_p is not None else current_p,
             "agreed_unit_price": agreed_p,
             "target_quantity": qty,
-            "currency": "USD",
+            "currency": "INR",
             "unit_savings": max(0.0, unit_discount),
             "total_savings": total_session_savings,
             "savings_percent": discount_pct,
@@ -425,7 +426,7 @@ def generate_negotiation_performance_report(
             "realized_spend_invoiced": round(total_realized_spend, 2),
             "baseline_quoted_spend": round(total_baseline_quoted_value, 2),
             "agreed_committed_spend": round(total_agreed_deal_value, 2),
-            "currency": "USD",
+            "currency": "INR",
             "governance_note": (
                 "Proposed savings represent pending counteroffer potential. "
                 "Negotiated savings reflect contractually approved price reductions on agreed campaigns. "
@@ -657,7 +658,7 @@ def generate_spend_analysis_report(
                 "po_count": 0,
                 "committed_spend": 0.0,
                 "paid_spend": 0.0,
-                "currency": po.currency or "USD",
+                "currency": po.currency or "INR",
             }
         supplier_spend_map[supp_name]["po_count"] += 1
         supplier_spend_map[supp_name]["committed_spend"] += po_amount
@@ -715,7 +716,7 @@ def generate_spend_analysis_report(
                 "baseline_target_price": float(comp.target_unit_price),
                 "unit_savings_delta": unit_delta,
                 "estimated_batch_savings": pot_savings,
-                "currency": "USD",
+                "currency": "INR",
             })
 
     return {
@@ -727,8 +728,8 @@ def generate_spend_analysis_report(
             "total_paid_spend": round(total_paid_spend, 2),
             "total_purchase_orders": len(pos),
             "active_suppliers_count": len(supplier_breakdown),
-            "currency": "USD",
-            "calculation_assumptions": "Air freight calculated at $1.80/unit; customs duty 7.5%; destination import tax 18.0%.",
+            "currency": "INR",
+            "calculation_assumptions": "Logistics freight modeled at ₹25.00/unit; customs duty 7.5% BCD; destination import IGST 18.0%.",
         },
         "category_spend": category_breakdown,
         "top_suppliers_spend": supplier_breakdown,
@@ -760,8 +761,8 @@ def export_report_csv(report_data: Dict[str, Any]) -> str:
             sanitize_csv_cell("Supplier Name"),
             sanitize_csv_cell("Tier"),
             sanitize_csv_cell("Location"),
-            sanitize_csv_cell("Quoted Price (USD)"),
-            sanitize_csv_cell("Landed Cost (USD)"),
+            sanitize_csv_cell("Quoted Price (₹)"),
+            sanitize_csv_cell("Landed Cost (₹)"),
             sanitize_csv_cell("Lead Time (Days)"),
             sanitize_csv_cell("OTIF Rate (%)"),
             sanitize_csv_cell("Quality Score"),
@@ -788,11 +789,11 @@ def export_report_csv(report_data: Dict[str, Any]) -> str:
             sanitize_csv_cell("Campaign Title"),
             sanitize_csv_cell("Component"),
             sanitize_csv_cell("Supplier"),
-            sanitize_csv_cell("Initial Quote ($)"),
-            sanitize_csv_cell("Latest Offer ($)"),
-            sanitize_csv_cell("Agreed Price ($)"),
+            sanitize_csv_cell("Initial Quote (₹)"),
+            sanitize_csv_cell("Latest Offer (₹)"),
+            sanitize_csv_cell("Agreed Price (₹)"),
             sanitize_csv_cell("Quantity"),
-            sanitize_csv_cell("Total Savings ($)"),
+            sanitize_csv_cell("Total Savings (₹)"),
             sanitize_csv_cell("Savings (%)"),
             sanitize_csv_cell("Rounds"),
             sanitize_csv_cell("Status"),
@@ -846,11 +847,11 @@ def export_report_csv(report_data: Dict[str, Any]) -> str:
         writer.writerow([
             sanitize_csv_cell("Category"),
             sanitize_csv_cell("PO Count"),
-            sanitize_csv_cell("Committed Spend ($)"),
-            sanitize_csv_cell("Paid Spend ($)"),
+            sanitize_csv_cell("Committed Spend (₹)"),
+            sanitize_csv_cell("Paid Spend (₹)"),
             sanitize_csv_cell("Units"),
-            sanitize_csv_cell("Avg Unit Price ($)"),
-            sanitize_csv_cell("Avg Landed Cost ($)"),
+            sanitize_csv_cell("Avg Unit Price (₹)"),
+            sanitize_csv_cell("Avg Landed Cost (₹)"),
             sanitize_csv_cell("Spend Share (%)"),
         ])
         for row in report_data.get("category_spend", []):
@@ -883,7 +884,8 @@ Analyze the structured mathematical report results below and write a crisp execu
 
 STRICT INVARIANTS:
 1. Cite ONLY numbers, suppliers, and metrics present in the JSON facts below. Do NOT hallucinate or extrapolate prices or statistics.
-2. Structure your response in clean Markdown with these sections:
+2. Standardize all monetary values to Indian Rupees (INR / ₹) with Indian numbering (e.g., ₹12,34,567.89). Do not output USD or $ symbols.
+3. Structure your response in clean Markdown with these sections:
    - ## Key Takeaways & What Changed
    - ## Commercial Impact & Performance Analysis
    - ## Recommended Actions

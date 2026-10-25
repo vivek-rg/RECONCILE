@@ -410,10 +410,10 @@ def approve_and_launch_campaign(
                 proposed_unit_price=target_price,
                 proposed_quantity=float(campaign.target_quantity),
                 proposed_lead_time=cat_item.lead_time_days if cat_item else 7,
-                currency="USD",
+                currency="INR",
                 message_text=(
                     f"Formal RFQ: {campaign.name}. Apex Mobile requests quotation for {campaign.target_quantity:,} units "
-                    f"of {comp.name if comp else 'component'} to {campaign.destination_hub}. Target unit budget: ${target_price:.2f}. "
+                    f"of {comp.name if comp else 'component'} to {campaign.destination_hub}. Target unit budget: ₹{target_price:,.2f}. "
                     f"RoHS & ISO compliance mandatory."
                 ),
                 structured_terms={
@@ -440,9 +440,9 @@ def approve_and_launch_campaign(
                 proposed_unit_price=catalog_price,
                 proposed_quantity=float(campaign.target_quantity),
                 proposed_lead_time=cat_item.lead_time_days if cat_item else 7,
-                currency="USD",
+                currency="INR",
                 message_text=(
-                    f"Official Quotation: {s_prof.name} submits unit price ${catalog_price:.2f} for batch quantity {campaign.target_quantity:,}. "
+                    f"Official Quotation: {s_prof.name} submits unit price ₹{catalog_price:,.2f} for batch quantity {campaign.target_quantity:,}. "
                     f"Delivery terms: {cat_item.delivery_terms if cat_item else 'FOB Origin'}, Lead time: {cat_item.lead_time_days if cat_item else 7} days. "
                     f"Payment terms: {cat_item.payment_terms if cat_item else 'Net 30'}. Full audit evidence attached."
                 ),
@@ -629,6 +629,13 @@ def get_negotiation_messages(
     if not neg:
         raise HTTPException(status_code=404, detail="Negotiation session not found")
 
+    user_org_id = str(current_user.organization_id)
+    if str(neg.buyer_org_id) != user_org_id and str(neg.seller_org_id) != user_org_id:
+        raise HTTPException(
+            status_code=403,
+            detail="Forbidden: You are not authorized to view messages for this negotiation."
+        )
+
     supp = db.query(SupplierProfile).filter(SupplierProfile.id == neg.supplier_profile_id).first()
     comp = db.query(Component).filter(Component.id == neg.component_id).first()
 
@@ -690,6 +697,13 @@ def execute_counteroffer_round(
     if not neg:
         raise HTTPException(status_code=404, detail="Negotiation session not found")
 
+    user_org_id = str(current_user.organization_id)
+    if str(neg.buyer_org_id) != user_org_id and str(neg.seller_org_id) != user_org_id:
+        raise HTTPException(
+            status_code=403,
+            detail="Forbidden: You are not authorized to participate in this negotiation."
+        )
+
     if neg.status not in ["active", "escalated_to_human"]:
         raise HTTPException(status_code=400, detail=f"Cannot counter in '{neg.status}' negotiation state.")
 
@@ -743,7 +757,7 @@ def execute_counteroffer_round(
 
     # Record Buyer Counter Message
     buyer_msg_text = payload.message_text or (
-        f"Round {next_round} Counteroffer: Apex Mobile requests unit price ${buyer_counter_price:.2f} for "
+        f"Round {next_round} Counteroffer: Apex Mobile requests unit price ₹{buyer_counter_price:,.2f} for "
         f"{target_qty:,} units (Lead time: 7d, Net 45). Consistent high-volume manufacturing order."
     )
     buyer_msg = NegotiationMessage(
@@ -757,7 +771,7 @@ def execute_counteroffer_round(
         proposed_unit_price=buyer_counter_price,
         proposed_quantity=float(target_qty),
         proposed_lead_time=7,
-        currency="USD",
+        currency="INR",
         message_text=buyer_msg_text,
         structured_terms={
             "proposed_unit_price": buyer_counter_price,
@@ -788,7 +802,7 @@ def execute_counteroffer_round(
             supplier_response_type = "ACCEPTANCE_PROPOSAL"
             supplier_offered_price = buyer_counter_price
             supplier_msg_text = (
-                f"Commercial Consensus Reached: {supp.name} accepts proposed unit price of ${buyer_counter_price:.2f} for batch "
+                f"Commercial Consensus Reached: {supp.name} accepts proposed unit price of ₹{buyer_counter_price:,.2f} for batch "
                 f"volume {target_qty:,}. Payment terms: Net 30, RoHS compliance certified. Agreement ready for buyer sign-off."
             )
             neg.current_offered_price = supplier_offered_price
@@ -799,15 +813,15 @@ def execute_counteroffer_round(
             supplier_offered_price = max(minimum_acceptable_price, supplier_offered_price)
             supplier_msg_text = (
                 f"Round {next_round} Counter: {supp.name} appreciates the volume commitment. In consideration of component BOM "
-                f"costs, our commercial floor for this delivery window is ${supplier_offered_price:.2f}/unit."
+                f"costs, our commercial floor for this delivery window is ₹{supplier_offered_price:,.2f}/unit."
             )
             neg.current_offered_price = supplier_offered_price
     else:
         # Buyer counter is below minimum floor! Defend margin
         supplier_offered_price = max(minimum_acceptable_price, round(neg.current_offered_price * 0.97, 2))
         supplier_msg_text = (
-            f"Margin Exception: Offered unit price of ${buyer_counter_price:.2f} falls below raw wafer fabrication and "
-            f"packaging costs. Best possible concession for {target_qty:,} units is ${supplier_offered_price:.2f}/unit."
+            f"Margin Exception: Offered unit price of ₹{buyer_counter_price:,.2f} falls below raw wafer fabrication and "
+            f"packaging costs. Best possible concession for {target_qty:,} units is ₹{supplier_offered_price:,.2f}/unit."
         )
         neg.current_offered_price = supplier_offered_price
 
@@ -834,7 +848,7 @@ def execute_counteroffer_round(
         proposed_unit_price=supplier_offered_price,
         proposed_quantity=float(target_qty),
         proposed_lead_time=7,
-        currency="USD",
+        currency="INR",
         message_text=supplier_msg_text,
         structured_terms={
             "unit_price": supplier_offered_price,
@@ -881,6 +895,13 @@ def finalize_and_award_deal(
     if not neg:
         raise HTTPException(status_code=404, detail="Negotiation session not found")
 
+    user_org_id = str(current_user.organization_id)
+    if str(neg.buyer_org_id) != user_org_id:
+        raise HTTPException(
+            status_code=403,
+            detail="Forbidden: Only buyer organization is authorized to award contracts and issue Purchase Orders."
+        )
+
     campaign = db.query(NegotiationCampaign).filter(NegotiationCampaign.id == neg.campaign_id).first()
     supp = db.query(SupplierProfile).filter(SupplierProfile.id == neg.supplier_profile_id).first()
     comp = db.query(Component).filter(Component.id == neg.component_id).first()
@@ -901,11 +922,11 @@ def finalize_and_award_deal(
         quantity=quantity,
         unit_price=agreed_unit_price,
         total_amount=total_amount,
-        currency="USD",
+        currency="INR",
         lead_time_days=delivery_days,
         delivery_date=datetime.now(timezone.utc) + timedelta(days=delivery_days),
-        status="pending_approval" if total_amount > 50000.0 else "approved",
-        approval_status="pending" if total_amount > 50000.0 else "auto_approved",
+        status="pending_approval" if total_amount > 5000000.0 else "approved",
+        approval_status="pending" if total_amount > 5000000.0 else "auto_approved",
     )
     db.add(po)
 
@@ -926,10 +947,10 @@ def finalize_and_award_deal(
         proposed_unit_price=agreed_unit_price,
         proposed_quantity=quantity,
         proposed_lead_time=delivery_days,
-        currency="USD",
+        currency="INR",
         message_text=(
             f"Contract Awarded: Apex Mobile confirms acceptance of final terms. Purchase Order #{po_num} drafted for "
-            f"{int(quantity):,} units at ${agreed_unit_price:.2f}/unit (Total: ${total_amount:,.2f})."
+            f"{int(quantity):,} units at ₹{agreed_unit_price:,.2f}/unit (Total: ₹{total_amount:,.2f})."
         ),
         structured_terms={
             "po_number": po_num,
@@ -945,7 +966,7 @@ def finalize_and_award_deal(
     db.add(final_msg)
 
     # Decision Ledger Cryptographic Trace
-    decision_text = f"Awarded {comp.name} to {supp.name} at ${agreed_unit_price:.2f} for PO #{po_num}"
+    decision_text = f"Awarded {comp.name} to {supp.name} at ₹{agreed_unit_price:,.2f} for PO #{po_num}"
     savings_val = round((neg.initial_quoted_price - agreed_unit_price) * quantity, 2)
     ledger = DecisionLedger(
         decision_id=f"DEC-{uuid.uuid4().hex[:12].upper()}",
@@ -962,7 +983,8 @@ def finalize_and_award_deal(
             "po_number": po_num,
             "total_amount": total_amount,
             "agreed_unit_price": agreed_unit_price,
-            "savings_usd": savings_val,
+            "savings_inr": savings_val,
+            "currency": "INR",
         },
     )
     db.add(ledger)

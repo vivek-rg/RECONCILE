@@ -87,17 +87,31 @@ async def list_enterprise_contracts(
 ):
     """Lists enterprise contracts scoped to authenticated organization with volume fulfillment and expiration alerts."""
     caller_org_id = str(user_context["organization_id"])
-    target_org_id = caller_org_id  # Enforce server-side isolation
+    target_matches = [caller_org_id]
+    if org_id and org_id not in target_matches:
+        target_matches.append(str(org_id))
+    for tid in list(target_matches):
+        clean = tid.replace("-", "").strip()
+        try:
+            fmt = str(uuid.UUID(clean))
+            if fmt not in target_matches:
+                target_matches.append(fmt)
+        except Exception:
+            pass
+        if clean not in target_matches:
+            target_matches.append(clean)
 
-    clean_target = target_org_id.replace("-", "").strip()
 
+    from sqlalchemy import cast, String, or_
     res = await db.execute(
         select(EnterpriseContract, SupplierProfile, Component)
-        .join(SupplierProfile, func.replace(EnterpriseContract.supplier_profile_id, '-', '') == func.replace(SupplierProfile.id, '-', ''))
-        .join(Component, func.replace(EnterpriseContract.component_id, '-', '') == func.replace(Component.id, '-', ''))
+        .join(SupplierProfile, cast(EnterpriseContract.supplier_profile_id, String) == cast(SupplierProfile.id, String))
+        .join(Component, cast(EnterpriseContract.component_id, String) == cast(Component.id, String))
         .where(
-            (func.replace(EnterpriseContract.buyer_org_id, '-', '') == clean_target) | 
-            (func.replace(EnterpriseContract.seller_org_id, '-', '') == clean_target)
+            or_(
+                cast(EnterpriseContract.buyer_org_id, String).in_(target_matches),
+                cast(EnterpriseContract.seller_org_id, String).in_(target_matches),
+            )
         )
         .order_by(desc(EnterpriseContract.created_at))
     )

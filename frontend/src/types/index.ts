@@ -1658,6 +1658,8 @@ export interface DisruptionAlertSummary {
   acknowledged_alerts: number;
   investigating_alerts: number;
   resolved_alerts: number;
+  total_financial_exposure_inr?: number;
+  total_financial_exposure?: number;
   total_financial_exposure_usd: number;
   currency: string;
 }

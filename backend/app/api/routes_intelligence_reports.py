@@ -136,7 +136,7 @@ def get_reports_overview(
             "total_committed_spend": round(total_committed_spend, 2),
             "total_paid_spend": round(total_paid_spend, 2),
             "portfolio_average_otif": avg_otif,
-            "currency": "USD",
+            "currency": "INR",
         },
         "available_reports": [
             {

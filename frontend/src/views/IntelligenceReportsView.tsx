@@ -3,7 +3,7 @@ import {
   FileText,
   TrendingUp,
   ShieldAlert,
-  DollarSign,
+  IndianRupee,
   Layers,
   Sparkles,
   Download,
@@ -25,6 +25,7 @@ import {
   Clock,
 } from 'lucide-react';
 import { api } from '../api/client';
+import { formatCurrency } from '../utils/format';
 import {
   ReportsOverviewData,
   SourcingAnalysisReport,
@@ -258,11 +259,11 @@ export const IntelligenceReportsView: React.FC = () => {
           </div>
           <div>
             <span className="text-slate-400 text-[10px] uppercase font-bold tracking-wider">Committed PO</span>
-            <p className="font-bold text-blue-600 dark:text-blue-400 text-sm mt-0.5">${(overview.kpis.total_committed_spend / 1000000).toFixed(2)}M</p>
+            <p className="font-bold text-blue-600 dark:text-blue-400 text-sm mt-0.5">{formatCurrency(overview.kpis.total_committed_spend, true)}</p>
           </div>
           <div>
             <span className="text-slate-400 text-[10px] uppercase font-bold tracking-wider">Paid Spend</span>
-            <p className="font-bold text-cyan-600 dark:text-cyan-400 text-sm mt-0.5">${(overview.kpis.total_paid_spend / 1000000).toFixed(2)}M</p>
+            <p className="font-bold text-cyan-600 dark:text-cyan-400 text-sm mt-0.5">{formatCurrency(overview.kpis.total_paid_spend, true)}</p>
           </div>
           <div>
             <span className="text-slate-400 text-[10px] uppercase font-bold tracking-wider">Portfolio OTIF</span>
@@ -287,7 +288,7 @@ export const IntelligenceReportsView: React.FC = () => {
             title: 'Negotiation Performance',
             subtitle: 'Concessions & Savings Ledger',
             icon: TrendingUp,
-            badge: negotiationReport ? `$${(negotiationReport.savings_classification.negotiated_approved_savings / 1000).toFixed(0)}k Saved` : 'Audit',
+            badge: negotiationReport ? `${formatCurrency(negotiationReport.savings_classification.negotiated_approved_savings, true)} Saved` : 'Audit',
             color: 'emerald',
           },
           {
@@ -302,8 +303,8 @@ export const IntelligenceReportsView: React.FC = () => {
             id: 'spend-analysis' as ActiveReportType,
             title: 'Procurement Spend Analysis',
             subtitle: 'Committed PO vs Paid Spend',
-            icon: DollarSign,
-            badge: spendReport ? `$${(spendReport.kpi_summary.total_committed_spend / 1000000).toFixed(1)}M Spend` : 'Verified',
+            icon: IndianRupee,
+            badge: spendReport ? `${formatCurrency(spendReport.kpi_summary.total_committed_spend, true)} Spend` : 'Verified',
             color: 'blue',
           },
           {
@@ -500,9 +501,9 @@ export const IntelligenceReportsView: React.FC = () => {
                 <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
                   <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Effective Landed Unit Cost</span>
                   <p className="text-sm font-bold text-slate-900 dark:text-white mt-1">
-                    ${sourcingReport.summary.effective_landed_unit_cost.toFixed(2)} USD
+                    {formatCurrency(sourcingReport.summary.effective_landed_unit_cost)}
                   </p>
-                  <span className="text-[10px] text-slate-400">Target: ${sourcingReport.component.target_unit_price.toFixed(2)}</span>
+                  <span className="text-[10px] text-slate-400">Target: {formatCurrency(sourcingReport.component.target_unit_price)}</span>
                 </div>
 
                 <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
@@ -523,6 +524,15 @@ export const IntelligenceReportsView: React.FC = () => {
                 </p>
               </div>
 
+              {/* Statutory Tax & Duty Model Disclosure */}
+              <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-slate-700 dark:text-slate-300 flex items-start gap-2.5">
+                <Info className="w-4 h-4 text-amber-500 flex-shrink-0 mt-0.5" />
+                <p>
+                  <strong className="text-slate-900 dark:text-white">Statutory Duty & Logistics Disclosure: </strong>
+                  Landed cost estimations apply ₹25.00/unit logistics freight, 7.5% Basic Customs Duty (Customs Tariff Act), and 18.0% IGST under Section 3(7). All monetary figures standardized to Indian Rupees (INR / ₹).
+                </p>
+              </div>
+
               {/* Ranked Competing Suppliers Table */}
               <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 overflow-hidden shadow-sm">
                 <div className="px-5 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
@@ -538,8 +548,8 @@ export const IntelligenceReportsView: React.FC = () => {
                       <tr className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 font-semibold border-b border-slate-200/80 dark:border-slate-800">
                         <th className="py-3 px-4">Rank</th>
                         <th className="py-3 px-4">Supplier & Facility</th>
-                        <th className="py-3 px-4 text-right">Quoted Price</th>
-                        <th className="py-3 px-4 text-right">Landed Unit Cost</th>
+                        <th className="py-3 px-4 text-right">Quoted Price (₹)</th>
+                        <th className="py-3 px-4 text-right">Landed Unit Cost (₹)</th>
                         <th className="py-3 px-4 text-center">Lead Time</th>
                         <th className="py-3 px-4 text-center">OTIF %</th>
                         <th className="py-3 px-4 text-center">Quality</th>
@@ -572,10 +582,10 @@ export const IntelligenceReportsView: React.FC = () => {
                               <span className="text-[10px] text-slate-400">{s.location} • {s.tier}</span>
                             </td>
                             <td className="py-3.5 px-4 text-right font-mono font-medium text-slate-900 dark:text-white">
-                              ${s.quoted_unit_price.toFixed(2)}
+                              {formatCurrency(s.quoted_unit_price)}
                             </td>
                             <td className="py-3.5 px-4 text-right font-mono font-bold text-cyan-600 dark:text-cyan-400">
-                              ${s.landed_cost.effective_landed_unit_cost.toFixed(2)}
+                              {formatCurrency(s.landed_cost.effective_landed_unit_cost)}
                             </td>
                             <td className="py-3.5 px-4 text-center">
                               <span className="inline-flex items-center gap-1 font-mono text-slate-700 dark:text-slate-300">
@@ -626,7 +636,7 @@ export const IntelligenceReportsView: React.FC = () => {
                 <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
                   <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Approved Negotiated Savings</span>
                   <p className="text-lg font-bold text-emerald-600 dark:text-emerald-400 mt-1">
-                    ${negotiationReport.savings_classification.negotiated_approved_savings.toLocaleString()} USD
+                    {formatCurrency(negotiationReport.savings_classification.negotiated_approved_savings)}
                   </p>
                   <span className="text-[10px] text-emerald-500 font-medium">
                     {negotiationReport.savings_classification.negotiated_savings_percentage}% below baseline quote
@@ -636,7 +646,7 @@ export const IntelligenceReportsView: React.FC = () => {
                 <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
                   <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Realized Invoiced Savings</span>
                   <p className="text-lg font-bold text-cyan-600 dark:text-cyan-400 mt-1">
-                    ${negotiationReport.savings_classification.realized_savings.toLocaleString()} USD
+                    {formatCurrency(negotiationReport.savings_classification.realized_savings)}
                   </p>
                   <span className="text-[10px] text-slate-400">Strictly on delivered & reconciled POs</span>
                 </div>
@@ -644,7 +654,7 @@ export const IntelligenceReportsView: React.FC = () => {
                 <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
                   <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Pending Proposed Savings</span>
                   <p className="text-lg font-bold text-amber-500 mt-1">
-                    ${negotiationReport.savings_classification.proposed_savings.toLocaleString()} USD
+                    {formatCurrency(negotiationReport.savings_classification.proposed_savings)}
                   </p>
                   <span className="text-[10px] text-slate-400">In open counteroffer rounds</span>
                 </div>
@@ -682,9 +692,9 @@ export const IntelligenceReportsView: React.FC = () => {
                       <tr className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 font-semibold border-b border-slate-200/80 dark:border-slate-800">
                         <th className="py-3 px-4">Campaign Title</th>
                         <th className="py-3 px-4">Supplier Partner</th>
-                        <th className="py-3 px-4 text-right">Initial Quote</th>
-                        <th className="py-3 px-4 text-right">Agreed / Latest</th>
-                        <th className="py-3 px-4 text-right">Savings ($)</th>
+                        <th className="py-3 px-4 text-right">Initial Quote (₹)</th>
+                        <th className="py-3 px-4 text-right">Agreed / Latest (₹)</th>
+                        <th className="py-3 px-4 text-right">Savings (₹)</th>
                         <th className="py-3 px-4 text-center">Discount %</th>
                         <th className="py-3 px-4 text-center">Rounds</th>
                         <th className="py-3 px-4 text-center">Status</th>
@@ -711,13 +721,13 @@ export const IntelligenceReportsView: React.FC = () => {
                               <span className="text-[10px] text-slate-400">Qty: {s.target_quantity.toLocaleString()} units</span>
                             </td>
                             <td className="py-3.5 px-4 text-right font-mono text-slate-500 line-through">
-                              ${s.initial_quote_unit.toFixed(2)}
+                              {formatCurrency(s.initial_quote_unit)}
                             </td>
                             <td className="py-3.5 px-4 text-right font-mono font-bold text-slate-900 dark:text-white">
-                              ${s.latest_offer_unit.toFixed(2)}
+                              {formatCurrency(s.latest_offer_unit)}
                             </td>
                             <td className="py-3.5 px-4 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                              +${s.total_savings.toLocaleString()}
+                              +{formatCurrency(s.total_savings)}
                             </td>
                             <td className="py-3.5 px-4 text-center">
                               <span className="inline-block px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
@@ -921,7 +931,7 @@ export const IntelligenceReportsView: React.FC = () => {
                 <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
                   <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Total Committed Spend (POs)</span>
                   <p className="text-lg font-bold text-slate-900 dark:text-white mt-1">
-                    ${(spendReport.kpi_summary.total_committed_spend / 1000000).toFixed(2)}M USD
+                    {formatCurrency(spendReport.kpi_summary.total_committed_spend, true)}
                   </p>
                   <span className="text-[10px] text-slate-400">{spendReport.kpi_summary.total_purchase_orders} Approved Orders</span>
                 </div>
@@ -929,7 +939,7 @@ export const IntelligenceReportsView: React.FC = () => {
                 <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
                   <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Realized / Paid Spend</span>
                   <p className="text-lg font-bold text-emerald-600 dark:text-emerald-400 mt-1">
-                    ${(spendReport.kpi_summary.total_paid_spend / 1000000).toFixed(2)}M USD
+                    {formatCurrency(spendReport.kpi_summary.total_paid_spend, true)}
                   </p>
                   <span className="text-[10px] text-emerald-500">4-Way Matched Invoices</span>
                 </div>
@@ -943,11 +953,11 @@ export const IntelligenceReportsView: React.FC = () => {
                 </div>
 
                 <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
-                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Logistics & Tax Assumptions</span>
+                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Logistics & Statutory Assumptions</span>
                   <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 font-mono">
-                    Air Freight $1.80/u • GST 18%
+                    Logistics ₹25.00/u • IGST 18%
                   </p>
-                  <span className="text-[10px] text-slate-400">Customs Duty 7.5%</span>
+                  <span className="text-[10px] text-slate-400">Customs Duty 7.5% BCD</span>
                 </div>
               </div>
 
@@ -966,10 +976,10 @@ export const IntelligenceReportsView: React.FC = () => {
                       <tr className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 font-semibold border-b border-slate-200/80 dark:border-slate-800">
                         <th className="py-3 px-4">Category</th>
                         <th className="py-3 px-4 text-center">PO Count</th>
-                        <th className="py-3 px-4 text-right">Committed Spend</th>
-                        <th className="py-3 px-4 text-right">Paid Spend</th>
-                        <th className="py-3 px-4 text-right">Average Unit Price</th>
-                        <th className="py-3 px-4 text-right">Avg Landed Cost</th>
+                        <th className="py-3 px-4 text-right">Committed Spend (₹)</th>
+                        <th className="py-3 px-4 text-right">Paid Spend (₹)</th>
+                        <th className="py-3 px-4 text-right">Average Unit Price (₹)</th>
+                        <th className="py-3 px-4 text-right">Avg Landed Cost (₹)</th>
                         <th className="py-3 px-4 text-center">Spend Share %</th>
                       </tr>
                     </thead>
@@ -983,16 +993,16 @@ export const IntelligenceReportsView: React.FC = () => {
                             {cs.po_count}
                           </td>
                           <td className="py-3.5 px-4 text-right font-mono font-bold text-slate-900 dark:text-white">
-                            ${cs.committed_spend.toLocaleString()}
+                            {formatCurrency(cs.committed_spend)}
                           </td>
                           <td className="py-3.5 px-4 text-right font-mono text-emerald-600 dark:text-emerald-400 font-medium">
-                            ${cs.paid_spend.toLocaleString()}
+                            {formatCurrency(cs.paid_spend)}
                           </td>
                           <td className="py-3.5 px-4 text-right font-mono text-slate-700 dark:text-slate-300">
-                            ${cs.average_unit_price.toFixed(2)}
+                            {formatCurrency(cs.average_unit_price)}
                           </td>
                           <td className="py-3.5 px-4 text-right font-mono text-cyan-600 dark:text-cyan-400">
-                            ${cs.average_landed_cost.toFixed(2)}
+                            {formatCurrency(cs.average_landed_cost)}
                           </td>
                           <td className="py-3.5 px-4 text-center">
                             <span className="inline-block px-2 py-0.5 rounded-full font-mono text-[10px] font-bold bg-cyan-500/10 text-cyan-600 dark:text-cyan-400">
@@ -1025,12 +1035,12 @@ export const IntelligenceReportsView: React.FC = () => {
                         <div>
                           <p className="font-bold text-slate-900 dark:text-white">{opp.component_name}</p>
                           <span className="text-[10px] text-slate-500">
-                            Alternative: <strong className="text-slate-700 dark:text-slate-300">{opp.alternative_supplier}</strong> offering ${opp.alternative_unit_price.toFixed(2)}/u
+                            Alternative: <strong className="text-slate-700 dark:text-slate-300">{opp.alternative_supplier}</strong> offering {formatCurrency(opp.alternative_unit_price)}/u
                           </span>
                         </div>
                         <div className="text-right">
                           <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-sm">
-                            +${opp.estimated_batch_savings.toLocaleString()}
+                            +{formatCurrency(opp.estimated_batch_savings)}
                           </span>
                           <span className="block text-[10px] text-slate-400">Potential Batch Savings</span>
                         </div>

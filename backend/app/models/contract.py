@@ -25,7 +25,7 @@ class Contract(Base, TimestampMixin):
     start_date: Mapped[date] = mapped_column(Date, nullable=False)
     end_date: Mapped[date] = mapped_column(Date, nullable=False)
     total_committed_value: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
-    currency: Mapped[str] = mapped_column(String(10), default="USD", nullable=False)
+    currency: Mapped[str] = mapped_column(String(10), default="INR", nullable=False)
     
     min_volume_commitment: Mapped[int] = mapped_column(Float, default=0.0)
     penalty_clause_summary: Mapped[Optional[str]] = mapped_column(Text, nullable=True)

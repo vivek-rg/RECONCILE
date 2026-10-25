@@ -46,7 +46,12 @@ class DataQualityEngine:
         thirty_days_ago = now - timedelta(days=30)
 
         # 1. Inspect Suppliers (Duplicates & Missing Attributes)
-        suppliers = self.db.query(Supplier).all()
+        try:
+            suppliers = self.db.query(SupplierProfile).all()
+            if not suppliers:
+                suppliers = self.db.query(Supplier).all()
+        except Exception:
+            suppliers = self.db.query(Supplier).all()
         seen_names = {}
         for s in suppliers:
             # Check duplicate names
