@@ -72,7 +72,7 @@ def log_control_center_audit(
     reason: Optional[str] = None,
 ):
     """Records an immutable audit event in audit_events table."""
-    resolved_org_id = org_id if isinstance(org_id, uuid.UUID) else uuid.UUID(str(org_id))
+    resolved_org_id = org_id if isinstance(org_id, uuid.UUID) else uuid.UUID(org_id)
     audit_event = AuditEvent(
         id=uuid.uuid4(),
         org_id=resolved_org_id,
@@ -80,7 +80,7 @@ def log_control_center_audit(
         actor_type="user",
         action=action,
         entity_type=entity_type,
-        entity_id=str(entity_id),
+        entity_id=entity_id,
         old_values=old_values,
         new_values=new_values,
         reason=reason or f"{action} via Enterprise Company Control Center",
@@ -309,7 +309,7 @@ def get_control_center_summary(
 
     return {
         "organization": {
-            "id": str(org.id),
+            "id": org.id,
             "name": org.name,
             "legal_name": settings_json.get("legal_name", org.name),
             "cin": settings_json.get("cin", "U32109KA2024PTC184920"),
@@ -422,7 +422,7 @@ def get_company_profile(
     }
 
     return {
-        "id": str(org.id),
+        "id": org.id,
         "display_name": org.name,
         "legal_name": settings_json.get("legal_name", "Apex Mobile Technologies India Private Limited"),
         "cin": settings_json.get("cin", "U32109KA2024PTC184920"),
@@ -493,7 +493,7 @@ def update_company_profile(
         payload.registered_office.pin_code,
     )
 
-    reg_office_dict = payload.registered_office.dict()
+    reg_office_dict = payload.registered_office.model_dump()
     reg_office_dict["lat"] = payload.registered_office.lat or reg_lat
     reg_office_dict["lng"] = payload.registered_office.lng or reg_lng
 
@@ -513,7 +513,7 @@ def update_company_profile(
             payload.billing_address.city,
             payload.billing_address.pin_code,
         )
-        billing_dict = payload.billing_address.dict()
+        billing_dict = payload.billing_address.model_dump()
         billing_dict["lat"] = payload.billing_address.lat or b_lat
         billing_dict["lng"] = payload.billing_address.lng or b_lng
 
@@ -537,9 +537,9 @@ def update_company_profile(
     settings_json["registered_office"] = reg_office_dict
     settings_json["billing_address"] = billing_dict
     if payload.primary_contact:
-        settings_json["primary_contact"] = payload.primary_contact.dict()
+        settings_json["primary_contact"] = payload.primary_contact.model_dump()
     if payload.admin_contact:
-        settings_json["admin_contact"] = payload.admin_contact.dict()
+        settings_json["admin_contact"] = payload.admin_contact.model_dump()
     settings_json["fiscal_year_start"] = payload.fiscal_year_start or "April"
     settings_json["fiscal_year_end"] = payload.fiscal_year_end or "March"
     settings_json["default_currency"] = "INR"
@@ -561,14 +561,14 @@ def update_company_profile(
         user=current_user,
         action="COMPANY_PROFILE_UPDATED",
         entity_type="Organization",
-        entity_id=str(org.id),
+        entity_id=org.id,
         old_values=old_values,
         new_values=new_values,
         reason="Updated corporate legal profile, addresses, and contacts in Control Center",
     )
     db.commit()
 
-    return {"message": "Company profile updated successfully", "organization_id": str(org.id)}
+    return {"message": "Company profile updated successfully", "organization_id": org.id}
 
 
 # ---------------- 3. LOCATIONS & LOGISTICS ----------------
@@ -648,7 +648,7 @@ def add_delivery_location(
     lat, lng, _ = resolve_coordinates(payload.state, payload.city, payload.pin_code)
 
     new_id = f"dest-{uuid.uuid4().hex[:8]}"
-    new_dest = payload.dict()
+    new_dest = payload.model_dump()
     new_dest["id"] = new_id
     new_dest["lat"] = payload.lat or lat
     new_dest["lng"] = payload.lng or lng
@@ -715,7 +715,7 @@ def update_delivery_location(
     old_dest = dict(destinations[target_idx])
     lat, lng, _ = resolve_coordinates(payload.state, payload.city, payload.pin_code)
 
-    updated_dest = payload.dict()
+    updated_dest = payload.model_dump()
     updated_dest["id"] = destination_id
     updated_dest["lat"] = payload.lat or lat
     updated_dest["lng"] = payload.lng or lng
@@ -865,7 +865,7 @@ def update_logistics_preferences(
     settings_json = dict(org.settings_json or {})
     old_prefs = settings_json.get("logistics_preferences", DEFAULT_LOGISTICS_PREFERENCES)
 
-    new_prefs = payload.dict()
+    new_prefs = payload.model_dump()
     new_prefs["rate_assumptions"] = old_prefs.get("rate_assumptions", DEFAULT_LOGISTICS_PREFERENCES["rate_assumptions"])
 
     settings_json["logistics_preferences"] = new_prefs
@@ -877,7 +877,7 @@ def update_logistics_preferences(
         user=current_user,
         action="LOGISTICS_PREFERENCES_UPDATED",
         entity_type="LogisticsPreferences",
-        entity_id=str(org.id),
+        entity_id=org.id,
         old_values=old_prefs,
         new_values=new_prefs,
         reason="Updated logistics calculation preferences and lead-time buffer rules",
@@ -937,7 +937,7 @@ def get_procurement_rules(
     policy_records = []
     for p in db_policies:
         policy_records.append({
-            "id": str(p.id),
+            "id": p.id,
             "policy_id": p.policy_id,
             "version": p.version,
             "name": p.name,
@@ -979,7 +979,7 @@ def update_procurement_rules(
     except Exception:
         new_v = "v1.5"
 
-    new_rules = payload.dict()
+    new_rules = payload.model_dump()
     new_rules["policy_version"] = new_v
 
     settings_json["procurement_rules"] = new_rules
@@ -1166,7 +1166,7 @@ def update_agent_authority(
     settings_json = dict(org.settings_json or {})
     old_auth = settings_json.get("agent_authority", DEFAULT_AGENT_AUTHORITY)
 
-    new_auth = payload.dict()
+    new_auth = payload.model_dump()
     settings_json["agent_authority"] = new_auth
     save_org_settings(db, org, settings_json)
 
@@ -1230,7 +1230,7 @@ def update_quality_compliance(
     settings_json = dict(org.settings_json or {})
     old_quality = settings_json.get("quality_compliance", DEFAULT_QUALITY_COMPLIANCE)
 
-    new_quality = payload.dict()
+    new_quality = payload.model_dump()
     settings_json["quality_compliance"] = new_quality
     save_org_settings(db, org, settings_json)
 
@@ -1240,7 +1240,7 @@ def update_quality_compliance(
         user=current_user,
         action="QUALITY_COMPLIANCE_UPDATED",
         entity_type="QualityCompliance",
-        entity_id=str(org.id),
+        entity_id=org.id,
         old_values=old_quality,
         new_values=new_quality,
         reason=payload.change_reason or "Updated quality standards and certification requirements",
@@ -1292,7 +1292,7 @@ def get_supplier_management(
     conditional_ids = set(settings_json.get("conditional_supplier_ids", []))
 
     for s in suppliers:
-        s_id = str(s.id)
+        s_id = s.id
         if s_id in blocked_ids:
             tier = "blocked"
         elif s_id in preferred_ids:
@@ -1345,7 +1345,7 @@ def update_supplier_management_policy(
     settings_json = dict(org.settings_json or {})
     old_policy = settings_json.get("supplier_management_policy", {})
 
-    new_policy = payload.dict()
+    new_policy = payload.model_dump()
     settings_json["supplier_management_policy"] = new_policy
     save_org_settings(db, org, settings_json)
 
@@ -1355,7 +1355,7 @@ def update_supplier_management_policy(
         user=current_user,
         action="SUPPLIER_POLICY_UPDATED",
         entity_type="SupplierManagementPolicy",
-        entity_id=str(org.id),
+        entity_id=org.id,
         old_values=old_policy,
         new_values=new_policy,
         reason=payload.change_reason or "Updated supplier concentration and risk tolerance policies",
@@ -1475,7 +1475,7 @@ def update_finance_terms(
     settings_json = dict(org.settings_json or {})
     old_finance = settings_json.get("finance_commercial", DEFAULT_FINANCE_TERMS)
 
-    new_finance = payload.dict()
+    new_finance = payload.model_dump()
     settings_json["finance_commercial"] = new_finance
     save_org_settings(db, org, settings_json)
 
@@ -1485,7 +1485,7 @@ def update_finance_terms(
         user=current_user,
         action="FINANCE_TERMS_UPDATED",
         entity_type="FinanceCommercialTerms",
-        entity_id=str(org.id),
+        entity_id=org.id,
         old_values=old_finance,
         new_values=new_finance,
         reason=payload.change_reason or "Updated 3-tier spend thresholds and commercial financial terms",
@@ -1573,15 +1573,15 @@ def get_pending_approvals(
     items = []
     for r in requests:
         items.append({
-            "id": str(r.id),
+            "id": r.id,
             "title": r.title,
             "amount": float(r.amount) if r.amount else 0.0,
             "risk_level": r.risk_level,
             "status": r.status,
             "triggered_rules": r.triggered_rules,
             "comments": r.comments,
-            "requested_by": str(r.requested_by) if r.requested_by else None,
-            "reviewed_by": str(r.reviewed_by) if r.reviewed_by else None,
+            "requested_by": r.requested_by,
+            "reviewed_by": r.reviewed_by,
             "reviewed_at": r.reviewed_at.isoformat() if r.reviewed_at else None,
             "created_at": r.created_at.isoformat() if r.created_at else None,
         })
@@ -1700,7 +1700,7 @@ def get_control_center_audit_history(
             actor_type="system",
             action="ORGANIZATION_INITIALIZED",
             entity_type="Organization",
-            entity_id=str(org.id),
+            entity_id=org.id,
             old_values=None,
             new_values={
                 "name": org.name,
@@ -1720,7 +1720,7 @@ def get_control_center_audit_history(
     records = []
     for e in events:
         records.append({
-            "id": str(e.id),
+            "id": e.id,
             "created_at": e.created_at.isoformat() if e.created_at else None,
             "actor": e.actor,
             "actor_type": e.actor_type,
