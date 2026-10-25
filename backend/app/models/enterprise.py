@@ -122,6 +122,31 @@ class SupplierProfile(Base, UUIDMixin, TimestampMixin):
     audit_evidence_json: Mapped[Dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
     data_provenance: Mapped[str] = mapped_column(String(50), default="seeded_demo")
 
+    @property
+    def state(self) -> Optional[str]:
+        if self.audit_evidence_json and isinstance(self.audit_evidence_json, dict):
+            disp = self.audit_evidence_json.get("dispatch_location")
+            if isinstance(disp, dict) and "state" in disp:
+                return disp["state"]
+        parts = [p.strip() for p in (self.location or "").split(",")]
+        return parts[-1] if len(parts) > 1 else "Tamil Nadu"
+
+    @property
+    def pin_code(self) -> Optional[str]:
+        if self.audit_evidence_json and isinstance(self.audit_evidence_json, dict):
+            disp = self.audit_evidence_json.get("dispatch_location")
+            if isinstance(disp, dict) and "pin_code" in disp:
+                return disp["pin_code"]
+        return "602105"
+
+    @property
+    def dispatch_address(self) -> Optional[str]:
+        if self.audit_evidence_json and isinstance(self.audit_evidence_json, dict):
+            disp = self.audit_evidence_json.get("dispatch_location")
+            if isinstance(disp, dict) and "address" in disp:
+                return disp["address"]
+        return self.location
+
 
 class SupplierCatalogItem(Base, UUIDMixin, TimestampMixin):
     """Supplier product catalog offering with pricing and private cost limits."""

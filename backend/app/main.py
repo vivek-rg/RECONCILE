@@ -34,6 +34,7 @@ from app.api.routes_component_sourcing import router as sourcing_router
 from app.api.routes_negotiation_campaigns import router as campaigns_router
 from app.api.routes_intelligence_reports import router as reports_router
 from app.api.routes_disruption_monitoring import router as disruption_monitoring_router
+from app.api.routes_organization_settings import router as organization_settings_router
 
 app = FastAPI(
     title="RECONCILE Enterprise Platform",
@@ -55,6 +56,7 @@ app.add_middleware(
 
 # Register API Routers
 app.include_router(auth_router, prefix=settings.API_V1_STR, tags=["Authentication & Tenant Isolation"])
+app.include_router(organization_settings_router, prefix=settings.API_V1_STR, tags=["Buyer Organization & Delivery Settings"])
 app.include_router(components_router, prefix=settings.API_V1_STR, tags=["Component Intelligence & BOM"])
 app.include_router(sourcing_router, prefix=settings.API_V1_STR, tags=["Component Sourcing Intelligence"])
 app.include_router(campaigns_router, prefix=settings.API_V1_STR, tags=["Multi-Agent AI Negotiation Campaigns"])

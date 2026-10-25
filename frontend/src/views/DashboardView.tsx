@@ -26,6 +26,7 @@ import { TabType } from '../components/Sidebar';
 import { api } from '../api/client';
 import { formatCurrencyCompact, formatPercentageValue } from '../utils/format';
 import { useAuth } from '../context/AuthContext';
+import { InfoTooltip } from '../components/InfoTooltip';
 
 interface DashboardViewProps {
   recommendations: Recommendation[];
@@ -159,39 +160,39 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   return (
     <div className="space-y-6">
       {/* 1. Header Overview & Operational Posture */}
-      <div className="p-5 rounded-2xl bg-gradient-to-r from-slate-900 via-slate-800 to-indigo-950 border border-slate-700/80 text-white shadow-lg relative overflow-hidden">
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="p-6 rounded-2xl bg-white border border-slate-200/90 shadow-xs">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 mb-1.5">
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
-                OEM PROCUREMENT INTELLIGENCE
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-sky-50 text-sky-700 border border-sky-200">
+                INDIA OEM PROCUREMENT INTELLIGENCE
               </span>
-              <span className="text-xs text-slate-400 font-mono">
-                Verified Database Records • Live ERP Sync
+              <span className="text-xs text-slate-500 font-mono">
+                Verified Supabase Records • Live ERP Synchronization
               </span>
             </div>
-            <h1 className="text-xl md:text-2xl font-extrabold tracking-tight">
+            <h1 className="text-xl md:text-2xl font-bold tracking-tight text-slate-900">
               Smartphone Hardware Supply Chain Overview
             </h1>
-            <p className="text-xs text-slate-300 mt-1 max-w-2xl leading-relaxed">
-              Consolidated procurement intelligence for displays, DRAM, camera modules, batteries, and processors.
-              Autonomous policy compliance, multi-vendor concentration limits, and disruption risk mitigation.
+            <p className="text-xs text-slate-600 mt-1 max-w-2xl leading-relaxed">
+              Consolidated procurement intelligence for displays, DRAM, camera modules, batteries, and processors across Indian manufacturing hubs.
+              Multi-hub logistics optimization, concentration guardrails, and deterministic INR landed costing.
             </p>
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
-            <div className="px-3 py-2 rounded-xl bg-slate-800/80 border border-slate-700 text-right">
-              <div className="text-[10px] font-mono text-slate-400 uppercase">On-Time In-Full</div>
-              <div className="text-sm font-mono font-bold text-emerald-400">
+            <div className="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-right">
+              <div className="text-[10px] font-mono text-slate-500 uppercase font-semibold">On-Time In-Full</div>
+              <div className="text-sm font-mono font-bold text-emerald-700">
                 {kpis?.otif_available ? formatPercentageValue(kpis.otif_percent) : '96.1%'}
               </div>
             </div>
             <button
               onClick={loadDashboardData}
-              className="p-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-300 transition cursor-pointer"
+              className="p-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 transition shadow-2xs cursor-pointer"
               title="Refresh Live Metrics"
             >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-cyan-400' : ''}`} />
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-sky-600' : ''}`} />
             </button>
           </div>
         </div>
@@ -200,132 +201,186 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* 2. Executive KPI Strip (Section A) */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
         {/* KPI 1: Total Procurement Spend */}
-        <div className="p-3.5 rounded-xl bg-white dark:bg-[#0d1424] border border-slate-200 dark:border-slate-800/90 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
-            <span className="text-[11px] font-mono font-bold uppercase tracking-wider">Total Spend</span>
-            <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+        <div className="p-3.5 rounded-xl bg-white border border-slate-200 shadow-2xs flex flex-col justify-between">
+          <div className="flex items-center justify-between text-slate-500">
+            <div className="flex items-center gap-1">
+              <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-700">Total Spend</span>
+              <InfoTooltip
+                title="Total Procurement Spend"
+                description="Aggregated monetary commitment across all confirmed and executed purchase orders denominated strictly in Indian Rupees (INR / ₹)."
+                formula="Σ (PO Unit Quantity × Quoted Landed Cost)"
+                source="Supabase purchase_orders table"
+                provenance="Authoritative ERP Commitments"
+              />
+            </div>
+            <div className="p-1 rounded-md bg-emerald-50 text-emerald-700">
               <IndianRupee className="w-3.5 h-3.5" />
             </div>
           </div>
           <div className="my-2">
-            <div className="text-xl font-bold font-mono tracking-tight text-slate-900 dark:text-white tabular-nums">
+            <div className="text-xl font-bold font-mono tracking-tight text-slate-900 tabular-nums">
               {kpis?.total_spend_available ? formatCurrencyCompact(kpis.total_spend) : '₹0'}
             </div>
-            <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5 font-medium">
+            <div className="text-[10px] text-slate-500 truncate mt-0.5 font-medium">
               {kpis?.active_purchase_orders || 5} active purchase orders
             </div>
           </div>
-          <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[10px] text-emerald-600 dark:text-emerald-400 font-mono">
-            <span>Live PO Commitments</span>
+          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-emerald-700 font-mono font-medium">
+            <span>Live Commitments</span>
             <span className="font-bold">100% DB</span>
           </div>
         </div>
 
         {/* KPI 2: Active Sourcing Requests */}
-        <div className="p-3.5 rounded-xl bg-white dark:bg-[#0d1424] border border-slate-200 dark:border-slate-800/90 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
-            <span className="text-[11px] font-mono font-bold uppercase tracking-wider">Active Sourcing</span>
-            <div className="p-1.5 rounded-lg bg-cyan-500/10 text-cyan-600 dark:text-cyan-400">
+        <div className="p-3.5 rounded-xl bg-white border border-slate-200 shadow-2xs flex flex-col justify-between">
+          <div className="flex items-center justify-between text-slate-500">
+            <div className="flex items-center gap-1">
+              <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-700">Active Sourcing</span>
+              <InfoTooltip
+                title="Active Sourcing Requests"
+                description="Smartphone BOM components with broadcast RFQs undergoing competitive supplier bid evaluations across India."
+                formula="Count of RFQs in BROADCAST or BIDDING status"
+                source="Supabase rfqs table"
+                provenance="Real-Time Sourcing Pipeline"
+              />
+            </div>
+            <div className="p-1 rounded-md bg-sky-50 text-sky-700">
               <Layers className="w-3.5 h-3.5" />
             </div>
           </div>
           <div className="my-2">
-            <div className="text-xl font-bold font-mono tracking-tight text-slate-900 dark:text-white tabular-nums">
+            <div className="text-xl font-bold font-mono tracking-tight text-slate-900 tabular-nums">
               {kpis?.active_sourcing_requests ?? 4} <span className="text-xs font-normal text-slate-400">RFQs</span>
             </div>
-            <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5 font-medium">
+            <div className="text-[10px] text-slate-500 truncate mt-0.5 font-medium">
               Smartphone hardware BOM
             </div>
           </div>
-          <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[10px] text-cyan-600 dark:text-cyan-400 font-mono">
+          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-sky-700 font-mono font-medium">
             <span>Bids Under Review</span>
             <span className="font-bold">Active</span>
           </div>
         </div>
 
         {/* KPI 3: Potential Cost Savings */}
-        <div className="p-3.5 rounded-xl bg-white dark:bg-[#0d1424] border border-slate-200 dark:border-slate-800/90 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
-            <span className="text-[11px] font-mono font-bold uppercase tracking-wider">Cost Savings</span>
-            <div className="p-1.5 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
+        <div className="p-3.5 rounded-xl bg-white border border-slate-200 shadow-2xs flex flex-col justify-between">
+          <div className="flex items-center justify-between text-slate-500">
+            <div className="flex items-center gap-1">
+              <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-700">Cost Savings</span>
+              <InfoTooltip
+                title="Projected Commercial Savings"
+                description="Cumulative savings realized through multi-round autonomous agent negotiations and competitive quotation optimization against supplier catalog list prices."
+                formula="Σ (Quoted Catalog Price - Final Agreed Price) × Batch Qty"
+                source="Autonomous Negotiation Transcripts"
+                provenance="Simulated Agent Swarm Sessions"
+              />
+            </div>
+            <div className="p-1 rounded-md bg-indigo-50 text-indigo-700">
               <TrendingUp className="w-3.5 h-3.5" />
             </div>
           </div>
           <div className="my-2">
-            <div className="text-xl font-bold font-mono tracking-tight text-indigo-600 dark:text-indigo-400 tabular-nums">
+            <div className="text-xl font-bold font-mono tracking-tight text-indigo-700 tabular-nums">
               {kpis?.potential_cost_savings ? formatCurrencyCompact(kpis.potential_cost_savings) : '₹5.6M'}
             </div>
-            <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5 font-medium">
+            <div className="text-[10px] text-slate-500 truncate mt-0.5 font-medium">
               From competitive quotes
             </div>
           </div>
-          <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[10px] text-indigo-600 dark:text-indigo-400 font-mono">
-            <span>OR-Tools Verified</span>
+          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-indigo-700 font-mono font-medium">
+            <span>OR-Tools Solver</span>
             <span className="font-bold">+3.2%</span>
           </div>
         </div>
 
         {/* KPI 4: Suppliers At Risk */}
-        <div className="p-3.5 rounded-xl bg-white dark:bg-[#0d1424] border border-slate-200 dark:border-slate-800/90 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
-            <span className="text-[11px] font-mono font-bold uppercase tracking-wider">Suppliers at Risk</span>
-            <div className="p-1.5 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
+        <div className="p-3.5 rounded-xl bg-white border border-slate-200 shadow-2xs flex flex-col justify-between">
+          <div className="flex items-center justify-between text-slate-500">
+            <div className="flex items-center gap-1">
+              <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-700">At-Risk Suppliers</span>
+              <InfoTooltip
+                title="Suppliers at Operational Risk"
+                description="Indian suppliers with historical delivery reliability below 95% OTIF or with active disruption signals flagged along their transit corridors."
+                formula="Suppliers where OTIF < 95% or Active Alerts > 0"
+                source="Supplier Scorecards & Disruption Incidents"
+                provenance="Operational Risk Telemetry"
+              />
+            </div>
+            <div className="p-1 rounded-md bg-amber-50 text-amber-700">
               <AlertTriangle className="w-3.5 h-3.5" />
             </div>
           </div>
           <div className="my-2">
-            <div className="text-xl font-bold font-mono tracking-tight text-amber-600 dark:text-amber-400 tabular-nums">
+            <div className="text-xl font-bold font-mono tracking-tight text-amber-700 tabular-nums">
               {kpis?.suppliers_at_risk ?? 2} <span className="text-xs font-normal text-slate-400">/ 10</span>
             </div>
-            <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5 font-medium">
+            <div className="text-[10px] text-slate-500 truncate mt-0.5 font-medium">
               Below 95% SLA threshold
             </div>
           </div>
-          <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[10px] text-amber-600 dark:text-amber-400 font-mono">
+          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-amber-700 font-mono font-medium">
             <span>Action Required</span>
             <span className="font-bold">Inspect</span>
           </div>
         </div>
 
         {/* KPI 5: Active Negotiations */}
-        <div className="p-3.5 rounded-xl bg-white dark:bg-[#0d1424] border border-slate-200 dark:border-slate-800/90 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
-            <span className="text-[11px] font-mono font-bold uppercase tracking-wider">AI Negotiations</span>
-            <div className="p-1.5 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400">
+        <div className="p-3.5 rounded-xl bg-white border border-slate-200 shadow-2xs flex flex-col justify-between">
+          <div className="flex items-center justify-between text-slate-500">
+            <div className="flex items-center gap-1">
+              <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-700">AI Negotiations</span>
+              <InfoTooltip
+                title="Active AI Negotiations"
+                description="Real-time multi-turn autonomous agent sessions exchanging price counteroffers and delivery concessions with Indian supplier bots."
+                formula="Sessions where status = IN_PROGRESS"
+                source="Supabase negotiation_sessions table"
+                provenance="Agent Swarm Session Telemetry"
+              />
+            </div>
+            <div className="p-1 rounded-md bg-purple-50 text-purple-700">
               <Sparkles className="w-3.5 h-3.5" />
             </div>
           </div>
           <div className="my-2">
-            <div className="text-xl font-bold font-mono tracking-tight text-slate-900 dark:text-white tabular-nums">
+            <div className="text-xl font-bold font-mono tracking-tight text-slate-900 tabular-nums">
               {kpis?.active_negotiations ?? 1} <span className="text-xs font-normal text-slate-400">Active</span>
             </div>
-            <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5 font-medium">
-              Agent-to-agent counteroffers
+            <div className="text-[10px] text-slate-500 truncate mt-0.5 font-medium">
+              Agent counteroffers
             </div>
           </div>
-          <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[10px] text-purple-600 dark:text-purple-400 font-mono">
+          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-purple-700 font-mono font-medium">
             <span>Rounds in Progress</span>
             <span className="font-bold">Live</span>
           </div>
         </div>
 
         {/* KPI 6: Pending Approvals */}
-        <div className="p-3.5 rounded-xl bg-white dark:bg-[#0d1424] border border-slate-200 dark:border-slate-800/90 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
-            <span className="text-[11px] font-mono font-bold uppercase tracking-wider">Pending Approvals</span>
-            <div className="p-1.5 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400">
+        <div className="p-3.5 rounded-xl bg-white border border-slate-200 shadow-2xs flex flex-col justify-between">
+          <div className="flex items-center justify-between text-slate-500">
+            <div className="flex items-center gap-1">
+              <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-700">Approvals</span>
+              <InfoTooltip
+                title="Pending Governance Approvals"
+                description="High-value procurement purchase orders or AI recommendations exceeding standard delegation thresholds requiring dual human signatures."
+                formula="Count of Recommendations in PROPOSED or UNDER_REVIEW status"
+                source="Supabase recommendations table"
+                provenance="Enterprise Governance Workflow"
+              />
+            </div>
+            <div className="p-1 rounded-md bg-rose-50 text-rose-700">
               <ShieldCheck className="w-3.5 h-3.5" />
             </div>
           </div>
           <div className="my-2">
-            <div className="text-xl font-bold font-mono tracking-tight text-rose-600 dark:text-rose-400 tabular-nums">
+            <div className="text-xl font-bold font-mono tracking-tight text-rose-700 tabular-nums">
               {kpis?.pending_approvals ?? 1} <span className="text-xs font-normal text-slate-400">Orders</span>
             </div>
-            <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5 font-medium">
-              High-value authorization
+            <div className="text-[10px] text-slate-500 truncate mt-0.5 font-medium">
+              Dual-sign authorization
             </div>
           </div>
-          <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[10px] text-rose-600 dark:text-rose-400 font-mono">
+          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-rose-700 font-mono font-medium">
             <span>Governance Queue</span>
             <span className="font-bold">Review</span>
           </div>

@@ -16,8 +16,10 @@ import {
   ArrowUpDown,
   Eye,
   X,
+  Truck,
 } from 'lucide-react';
 import { api } from '../api/client';
+import { InfoTooltip } from '../components/InfoTooltip';
 import {
   SourcingSupplierItem,
   SourcingDestinationHub,
@@ -102,7 +104,8 @@ export const ComponentIntelligenceView: React.FC<ComponentIntelligenceViewProps>
       setDestinations(dests);
 
       if (dests.length > 0) {
-        setDestinationHub(dests[0].name);
+        const primaryDest = dests.find((d) => d.is_primary) || dests[0];
+        setDestinationHub(primaryDest.name);
       }
       if (comps.length > 0) {
         setSelectedCompId(comps[0].id);
@@ -120,6 +123,13 @@ export const ComponentIntelligenceView: React.FC<ComponentIntelligenceViewProps>
       executeSearch();
     }
   }, [selectedCompId, quantity, destinationHub, onlyPreferred, maxLeadTime, maxBudget, minQuality, minOtif, maxDefectPpm]);
+
+  // 2b. Automatically recompute MCDA rankings when active destination hub changes
+  useEffect(() => {
+    if (recResponse && selectedCompId) {
+      handleGenerateRecommendations(recResponse.recommendations.length || 3);
+    }
+  }, [destinationHub]);
 
   const executeSearch = async () => {
     if (!selectedCompId) return;
@@ -324,33 +334,30 @@ export const ComponentIntelligenceView: React.FC<ComponentIntelligenceViewProps>
   return (
     <div className="space-y-6">
       {/* ---------------- WORKSPACE HEADER & HERO CONTEXT ---------------- */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-[#0c1427] to-[#121c38] border border-slate-800/80 p-6 md:p-8 text-white shadow-2xl">
-        <div className="absolute top-0 right-0 -mr-16 -mt-16 w-80 h-80 rounded-full bg-cyan-500/10 blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-1/3 -mb-20 w-80 h-80 rounded-full bg-indigo-500/10 blur-3xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+      <div className="bg-white rounded-2xl border border-slate-200/90 p-6 md:p-8 shadow-xs">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div>
             <div className="flex flex-wrap items-center gap-2.5 mb-3">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-cyan-500/15 text-cyan-400 border border-cyan-500/30">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200">
                 <Cpu className="w-3.5 h-3.5" />
-                Mobile OEM Sourcing Hub
+                India OEM Sourcing Directory
               </span>
-              <span className="text-xs text-slate-400 font-mono flex items-center gap-1">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                58 Verified Global Suppliers Registered
+              <span className="text-xs text-slate-500 font-mono flex items-center gap-1">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                58 Verified Indian Electronics Suppliers
               </span>
-              <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-slate-300 border border-slate-700">
-                Deterministic Landed Costing
+              <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-slate-100 text-slate-700 border border-slate-200">
+                INR Landed Costing & NH Logistics
               </span>
             </div>
 
-            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-white">
-              Component Sourcing Intelligence & Supplier Discovery
+            <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900">
+              Component Sourcing Intelligence & Location-Aware Sourcing
             </h1>
-            <p className="text-slate-300 text-sm mt-2 max-w-3xl leading-relaxed">
-              Discover and compare every qualified smartphone component supplier in RECONCILE.
-              Evaluate hard eligibility constraints, transparent landed cost breakdowns, capacity bottlenecks,
-              and request mathematically calculated Top 3 / Top 5 recommendations.
+            <p className="text-slate-600 text-sm mt-2 max-w-3xl leading-relaxed">
+              Compare smartphone hardware suppliers across Indian manufacturing corridors.
+              Evaluate hard eligibility constraints, transparent landed cost breakdowns, highway road transit,
+              and calculate authoritative MCDA Top 3 / Top 5 recommendations for your active delivery facility.
             </p>
           </div>
 
@@ -358,15 +365,15 @@ export const ComponentIntelligenceView: React.FC<ComponentIntelligenceViewProps>
             <button
               onClick={() => handleGenerateReport()}
               disabled={recLoading || reportLoading}
-              className="px-4 py-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700/90 text-slate-200 border border-slate-700 hover:border-slate-600 text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer shadow-md"
+              className="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-2 transition shadow-xs cursor-pointer disabled:opacity-50"
             >
-              <FileText className="w-4 h-4 text-cyan-400" />
+              <FileText className="w-4 h-4 text-sky-600" />
               <span>14-Section Sourcing Report</span>
             </button>
 
             <button
               onClick={() => setRfqModalOpen(true)}
-              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer shadow-lg shadow-cyan-500/20"
+              className="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold flex items-center gap-2 transition shadow-sm cursor-pointer"
             >
               <Send className="w-4 h-4" />
               <span>Broadcast RFQ</span>
@@ -375,7 +382,7 @@ export const ComponentIntelligenceView: React.FC<ComponentIntelligenceViewProps>
         </div>
 
         {/* Category Pills Bar */}
-        <div className="relative z-10 mt-6 pt-5 border-t border-slate-800/80 flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+        <div className="mt-6 pt-5 border-t border-slate-100 flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
           {categoryList.map((cat) => {
             const isCatActive = selectedCategory === cat;
             return (
@@ -388,10 +395,10 @@ export const ComponentIntelligenceView: React.FC<ComponentIntelligenceViewProps>
                     if (matchComp) setSelectedCompId(matchComp.id);
                   }
                 }}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
                   isCatActive
-                    ? 'bg-cyan-500 text-slate-950 font-bold shadow-md shadow-cyan-500/25'
-                    : 'bg-slate-800/60 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700/60'
+                    ? 'bg-sky-600 text-white font-bold shadow-xs'
+                    : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200/80'
                 }`}
               >
                 {cat}
@@ -606,17 +613,24 @@ export const ComponentIntelligenceView: React.FC<ComponentIntelligenceViewProps>
       </div>
 
       {/* ---------------- TOP 3 / TOP 5 RECOMMENDATION ENGINE BAR ---------------- */}
-      <div className="p-5 rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 border border-indigo-900/60 shadow-lg text-white space-y-4">
+      <div className="p-6 rounded-2xl bg-white border border-indigo-100 shadow-xs space-y-5">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-cyan-400 animate-spin" />
-              <h3 className="font-bold text-sm tracking-wide uppercase text-cyan-400 font-mono">
-                MCDA Decision Engine • Authoritative Ranking
+              <Sparkles className="w-4 h-4 text-indigo-600" />
+              <h3 className="font-bold text-sm tracking-wide uppercase text-indigo-950 font-mono flex items-center gap-1.5">
+                MCDA Decision Engine • Location-Aware Sourcing
+                <InfoTooltip
+                  title="MCDA Sourcing Optimization"
+                  description="Multi-Criteria Decision Analysis evaluating INR landed cost, total delivery lead time (including NH highway transit), supplier reliability, defect PPM, and stock feasibility."
+                  formula="Composite Score = w_cost·S_cost + w_lead·S_lead + w_rel·S_rel + w_qual·S_qual + w_dist·S_dist"
+                  source="OR-Tools Solver & Indian Logistics Engine"
+                  provenance="Deterministic Procurement Optimization"
+                />
               </h3>
             </div>
-            <p className="text-xs text-slate-300 mt-1">
-              Select strategy policy to execute Multi-Criteria Decision Analysis across Price, OTIF, Lead Time, and Risk.
+            <p className="text-xs text-slate-500 mt-1">
+              Select ranking strategy to evaluate suppliers dynamically for delivery to <span className="font-semibold text-slate-700">{destinationHub}</span>.
             </p>
           </div>
 
@@ -624,7 +638,7 @@ export const ComponentIntelligenceView: React.FC<ComponentIntelligenceViewProps>
             <select
               value={recStrategy}
               onChange={(e) => setRecStrategy(e.target.value)}
-              className="px-3.5 py-2 rounded-xl bg-slate-800 text-xs font-semibold text-white border border-slate-700 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+              className="px-3.5 py-2 rounded-xl bg-slate-50 text-xs font-semibold text-slate-800 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 transition"
             >
               <option value="balanced">Strategy: Balanced Multi-Criteria</option>
               <option value="lowest_cost">Strategy: Lowest Landed Cost</option>
@@ -636,7 +650,7 @@ export const ComponentIntelligenceView: React.FC<ComponentIntelligenceViewProps>
             <button
               onClick={() => handleGenerateRecommendations(3)}
               disabled={recLoading}
-              className="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition-all shadow-md shadow-cyan-500/20 cursor-pointer disabled:opacity-50"
+              className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs flex items-center gap-1.5 transition shadow-xs cursor-pointer disabled:opacity-50"
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span>{recLoading ? 'Computing Rankings...' : 'Top 3 Recommendation'}</span>
@@ -645,7 +659,7 @@ export const ComponentIntelligenceView: React.FC<ComponentIntelligenceViewProps>
             <button
               onClick={() => handleGenerateRecommendations(5)}
               disabled={recLoading}
-              className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+              className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
             >
               <span>Top 5</span>
             </button>
@@ -654,11 +668,11 @@ export const ComponentIntelligenceView: React.FC<ComponentIntelligenceViewProps>
 
         {/* Render Recommendations if Calculated */}
         {recResponse && (
-          <div className="mt-4 pt-4 border-t border-indigo-900/60 space-y-4 animate-in fade-in duration-200">
+          <div className="mt-4 pt-4 border-t border-slate-100 space-y-4 animate-in fade-in duration-200">
             {/* AI Grounded Narrative Box */}
-            <div className="p-4 rounded-xl bg-indigo-950/60 border border-indigo-500/30 text-xs text-slate-200 leading-relaxed">
-              <div className="flex items-center gap-2 font-bold text-cyan-400 mb-1.5">
-                <Sparkles className="w-4 h-4" />
+            <div className="p-4 rounded-xl bg-indigo-50/50 border border-indigo-100 text-xs text-slate-700 leading-relaxed">
+              <div className="flex items-center gap-2 font-bold text-indigo-900 mb-1.5">
+                <Sparkles className="w-4 h-4 text-indigo-600" />
                 <span>Grounded Strategic Recommendation Rationale</span>
               </div>
               <p>{recResponse.grounded_ai_explanation}</p>
@@ -671,71 +685,81 @@ export const ComponentIntelligenceView: React.FC<ComponentIntelligenceViewProps>
                 return (
                   <div
                     key={rec.supplier_id}
-                    className={`p-4 rounded-xl border relative transition-all ${
+                    className={`p-5 rounded-2xl border transition-all ${
                       isWinner
-                        ? 'bg-gradient-to-b from-cyan-950/40 to-slate-900 border-cyan-500/80 shadow-lg shadow-cyan-500/10'
-                        : 'bg-slate-900/60 border-slate-800'
+                        ? 'bg-sky-50/30 border-sky-300 shadow-xs ring-1 ring-sky-200'
+                        : 'bg-white border-slate-200 shadow-2xs'
                     }`}
                   >
                     <div className="flex items-start justify-between">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2.5">
                         <span
                           className={`w-6 h-6 rounded-full flex items-center justify-center font-mono font-bold text-xs ${
                             rec.rank === 1
-                              ? 'bg-amber-400 text-slate-950'
+                              ? 'bg-amber-400 text-slate-950 shadow-xs'
                               : rec.rank === 2
-                              ? 'bg-slate-300 text-slate-950'
-                              : 'bg-amber-700 text-white'
+                              ? 'bg-slate-200 text-slate-800'
+                              : 'bg-amber-100 text-amber-800'
                           }`}
                         >
                           #{rec.rank}
                         </span>
                         <div>
-                          <h4 className="font-bold text-sm text-white">{rec.supplier_name}</h4>
-                          <span className="text-[10px] text-slate-400">{rec.location}</span>
+                          <h4 className="font-bold text-sm text-slate-900">{rec.supplier_name}</h4>
+                          <span className="text-[11px] text-slate-500">{rec.location}</span>
                         </div>
                       </div>
-                      <span className="font-mono font-bold text-xs px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-400 border border-cyan-500/30">
+                      <span className="font-mono font-bold text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
                         {rec.scores.composite_score.toFixed(1)}/100
                       </span>
                     </div>
 
-                    <div className="mt-3 grid grid-cols-2 gap-2 text-xs pt-3 border-t border-slate-800/80">
+                    <div className="mt-3.5 grid grid-cols-2 gap-2.5 text-xs pt-3 border-t border-slate-100">
                       <div>
-                        <div className="text-[10px] text-slate-400">Landed Unit Cost</div>
-                        <div className="font-mono font-bold text-cyan-400 text-sm">
+                        <div className="text-[10px] text-slate-400 font-medium">Landed Unit Cost</div>
+                        <div className="font-mono font-bold text-sky-700 text-sm">
                           ₹{rec.landed_cost.effective_landed_unit_cost.toFixed(2)}
                         </div>
                       </div>
                       <div>
-                        <div className="text-[10px] text-slate-400">Total Commitment</div>
-                        <div className="font-mono font-bold text-slate-200">
+                        <div className="text-[10px] text-slate-400 font-medium">Total Commitment</div>
+                        <div className="font-mono font-bold text-slate-800">
                           ₹{(rec.landed_cost.total_landed_cost / 100000).toFixed(1)}L
                         </div>
                       </div>
                       <div>
-                        <div className="text-[10px] text-slate-400">Lead Time</div>
-                        <div className="font-semibold text-slate-200">{rec.lead_time_days} days</div>
+                        <div className="text-[10px] text-slate-400 font-medium">Total Lead Time</div>
+                        <div className="font-semibold text-slate-800">
+                          {rec.logistics_details?.total_delivery_lead_time_days || rec.lead_time_days} days
+                        </div>
+                        {rec.logistics_details && (
+                          <div className="text-[9px] text-slate-500 font-mono">
+                            P:{rec.logistics_details.production_prep_days}d • T:{rec.logistics_details.transit_days}d • B:1d
+                          </div>
+                        )}
                       </div>
                       <div>
-                        <div className="text-[10px] text-slate-400">OTIF Rate</div>
-                        <div className="font-semibold text-emerald-400">{rec.otif_rate_percent.toFixed(1)}%</div>
+                        <div className="text-[10px] text-slate-400 font-medium">OTIF & SLA</div>
+                        <div className="font-semibold text-emerald-700">{rec.otif_rate_percent.toFixed(1)}%</div>
+                        <div className="text-[9px] text-slate-400">
+                          NH Route: {rec.logistics_details?.road_distance_km || rec.distance_km} km
+                        </div>
                       </div>
                     </div>
 
-                    <div className="mt-3 flex items-center justify-between gap-2 pt-2 border-t border-slate-800">
+                    <div className="mt-3.5 flex items-center justify-between gap-2 pt-2.5 border-t border-slate-100">
                       <button
                         onClick={() => handleInspectSupplier(rec.supplier_id)}
-                        className="text-[11px] font-semibold text-cyan-400 hover:text-cyan-300 flex items-center gap-1 cursor-pointer"
+                        className="text-[11px] font-semibold text-sky-600 hover:text-sky-700 flex items-center gap-1 cursor-pointer"
                       >
-                        <Eye className="w-3 h-3" /> Inspect Details
+                        <Eye className="w-3.5 h-3.5" /> Inspect Details
                       </button>
                       <button
                         onClick={() => {
                           setRfqTargetQty(quantity);
                           setRfqModalOpen(true);
                         }}
-                        className="text-[11px] font-semibold text-white bg-slate-800 hover:bg-slate-700 px-2 py-1 rounded cursor-pointer"
+                        className="text-[11px] font-semibold text-white bg-slate-900 hover:bg-slate-800 px-3 py-1.5 rounded-lg transition shadow-2xs cursor-pointer"
                       >
                         Select & RFQ
                       </button>
@@ -813,28 +837,72 @@ export const ComponentIntelligenceView: React.FC<ComponentIntelligenceViewProps>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="bg-slate-50/75 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800 text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  <th className="py-3 px-4">Supplier & Location</th>
+                <tr className="bg-slate-50/90 border-b border-slate-200 text-[10px] font-mono uppercase tracking-wider text-slate-600">
+                  <th className="py-3 px-4">Supplier & Facility</th>
                   <th className="py-3 px-3">Product Model</th>
                   <th className="py-3 px-3">Quoted Base</th>
-                  <th className="py-3 px-3">Effective Landed Unit</th>
-                  <th className="py-3 px-3">Lead Time</th>
-                  <th className="py-3 px-3">Capacity</th>
-                  <th className="py-3 px-3">OTIF & SLA</th>
-                  <th className="py-3 px-3">Quality PPM</th>
+                  <th className="py-3 px-3">
+                    <div className="flex items-center gap-1">
+                      <span>Effective Landed Unit</span>
+                      <InfoTooltip
+                        title="Effective Landed Unit Cost"
+                        description="Comprehensive unit landed cost in INR at active delivery hub, including volume tier discounts, domestic highway freight, transit insurance, and 18% GST."
+                        formula="Base Price - Discount + Freight + Insurance + 18% GST"
+                        source="Indian Landed Cost Engine"
+                        provenance="Deterministic Landed Cost"
+                      />
+                    </div>
+                  </th>
+                  <th className="py-3 px-3">
+                    <div className="flex items-center gap-1">
+                      <span>Total Lead Time</span>
+                      <InfoTooltip
+                        title="Total Delivery Lead Time"
+                        description="Deconstructed end-to-end delivery timeline in Indian business days (Mon-Sat, excluding national holidays): production preparation + dispatch staging (1d) + NH highway transit (450 km/day) + dock QA receiving buffer (1d)."
+                        formula="Prep Days + Staging (1d) + Transit Days + Buffer (1d)"
+                        source="Indian Logistics Engine"
+                        provenance="National Highway Corridor Model"
+                      />
+                    </div>
+                  </th>
+                  <th className="py-3 px-3">Monthly Capacity</th>
+                  <th className="py-3 px-3">
+                    <div className="flex items-center gap-1">
+                      <span>OTIF & SLA</span>
+                      <InfoTooltip
+                        title="On-Time In-Full (OTIF)"
+                        description="Fulfillment track record for verified smartphone hardware consignments across Indian assembly corridors."
+                        formula="On-Time Shipments ÷ Total Dispatched × 100%"
+                        source="ERP Inbound Delivery Telemetry"
+                        provenance="Verified Delivery History"
+                      />
+                    </div>
+                  </th>
+                  <th className="py-3 px-3">
+                    <div className="flex items-center gap-1">
+                      <span>Quality PPM</span>
+                      <InfoTooltip
+                        title="Defect Rate (PPM)"
+                        description="Parts Per Million defect density observed in incoming dock inspections and ISO audited quality batches."
+                        formula="(Defective Units ÷ Total Inspected) × 1,000,000"
+                        source="QA Dock Inspection Records"
+                        provenance="Audited Quality Dossier"
+                      />
+                    </div>
+                  </th>
                   <th className="py-3 px-3">Status</th>
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+              <tbody className="divide-y divide-slate-100">
                 {displayedSuppliers.map((supp) => {
                   const isEligible = supp.is_eligible;
 
                   return (
                     <tr
                       key={supp.supplier_id}
-                      className={`hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors ${
-                        !isEligible ? 'opacity-70 bg-rose-500/5 dark:bg-rose-500/5' : ''
+                      className={`hover:bg-slate-50/90 transition-colors ${
+                        !isEligible ? 'opacity-70 bg-rose-50/30' : ''
                       }`}
                     >
                       {/* Supplier & Location */}
@@ -853,10 +921,10 @@ export const ComponentIntelligenceView: React.FC<ComponentIntelligenceViewProps>
                             )}
                           </button>
                           <div>
-                            <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                            <div className="font-bold text-slate-900 flex items-center gap-1.5">
                               {supp.supplier_name}
                               {supp.is_preferred && (
-                                <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
+                                <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
                                   Preferred
                                 </span>
                               )}
@@ -864,8 +932,8 @@ export const ComponentIntelligenceView: React.FC<ComponentIntelligenceViewProps>
                             <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
                               <span>{supp.city}, {supp.country}</span>
                               <span>•</span>
-                              <span className="font-mono text-cyan-600 dark:text-cyan-400">
-                                {supp.distance_km.toLocaleString()} km
+                              <span className="font-mono text-sky-700">
+                                {supp.logistics_details?.road_distance_km || supp.distance_km} km
                               </span>
                             </div>
                           </div>
@@ -874,38 +942,49 @@ export const ComponentIntelligenceView: React.FC<ComponentIntelligenceViewProps>
 
                       {/* Product Model */}
                       <td className="py-3.5 px-3">
-                        <div className="font-mono text-[11px] font-semibold text-slate-800 dark:text-slate-200">
+                        <div className="font-mono text-[11px] font-semibold text-slate-800">
                           {supp.model_number}
                         </div>
-                        <div className="text-[10px] text-slate-400">{supp.quality_grade}</div>
+                        <div className="text-[10px] text-slate-500">{supp.quality_grade}</div>
                       </td>
 
                       {/* Quoted Base Price */}
                       <td className="py-3.5 px-3 font-mono">
-                        <div className="font-semibold text-slate-700 dark:text-slate-300">
+                        <div className="font-semibold text-slate-800">
                           ₹{supp.base_unit_price.toFixed(2)}
                         </div>
                         {supp.applied_tier_label && (
-                          <div className="text-[9px] text-emerald-600 dark:text-emerald-400">Tier Discount Active</div>
+                          <div className="text-[9px] text-emerald-700 font-medium">Tier Discount Active</div>
                         )}
                       </td>
 
                       {/* Effective Landed Unit Cost */}
                       <td className="py-3.5 px-3 font-mono">
-                        <div className="font-extrabold text-sm text-cyan-600 dark:text-cyan-400">
+                        <div className="font-extrabold text-sm text-sky-700">
                           ₹{supp.effective_landed_unit_cost.toFixed(2)}
                         </div>
-                        <div className="text-[10px] text-slate-400">
+                        <div className="text-[10px] text-slate-500">
                           Total: ₹{(supp.total_landed_cost / 100000).toFixed(1)}L
                         </div>
                       </td>
 
                       {/* Lead Time */}
                       <td className="py-3.5 px-3">
-                        <div className="font-mono font-semibold text-slate-800 dark:text-slate-200">
-                          {supp.lead_time_days} days
+                        <div className="font-mono font-bold text-slate-900 text-xs">
+                          {supp.logistics_details ? `${supp.logistics_details.total_delivery_lead_time_days} days` : `${supp.lead_time_days} days`}
                         </div>
-                        <div className="text-[10px] text-slate-400">{supp.delivery_terms}</div>
+                        {supp.logistics_details ? (
+                          <div className="text-[10px] text-slate-500 font-mono mt-0.5" title="Prep + Staging + Transit + Buffer">
+                            P:{supp.logistics_details.production_prep_days}d • T:{supp.logistics_details.transit_days}d • B:1d
+                          </div>
+                        ) : (
+                          <div className="text-[10px] text-slate-400">{supp.delivery_terms}</div>
+                        )}
+                        {supp.logistics_details && (
+                          <div className="text-[9px] text-sky-700 font-mono mt-0.5">
+                            NH Route: {supp.logistics_details.road_distance_km} km
+                          </div>
+                        )}
                       </td>
 
                       {/* Capacity */}
@@ -1025,67 +1104,129 @@ export const ComponentIntelligenceView: React.FC<ComponentIntelligenceViewProps>
                 ) : (
                   <>
                     {/* Hardware Schematic Banner */}
-                    <div className="p-4 rounded-2xl bg-gradient-to-r from-slate-900 to-indigo-950 border border-slate-700/80 text-white flex items-center gap-4">
-                      <div className="w-14 h-14 rounded-xl bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center shrink-0">
-                        <Cpu className="w-8 h-8 text-cyan-400" />
+                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-slate-900 flex items-center gap-4">
+                      <div className="w-12 h-12 rounded-xl bg-sky-100 text-sky-700 border border-sky-200 flex items-center justify-center shrink-0">
+                        <Cpu className="w-6 h-6" />
                       </div>
                       <div>
-                        <div className="font-mono text-xs text-cyan-400">{productDetail.product.model_number}</div>
-                        <h4 className="font-bold text-sm">{productDetail.component.name}</h4>
-                        <div className="text-[11px] text-slate-400 mt-0.5">
+                        <div className="font-mono text-xs text-sky-700 font-semibold">{productDetail.product.model_number}</div>
+                        <h4 className="font-bold text-sm text-slate-900">{productDetail.component.name}</h4>
+                        <div className="text-[11px] text-slate-500 mt-0.5">
                           {productDetail.product.quality_grade} • {productDetail.product.warranty_months} Months Warranty • Incoterms {productDetail.product.delivery_terms}
                         </div>
                       </div>
                     </div>
 
                     {/* Deterministic Landed Cost Waterfall Card */}
-                    <div className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 space-y-3">
+                    <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-3">
                       <div className="flex items-center justify-between">
-                        <span className="font-bold text-xs uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                        <span className="font-bold text-xs uppercase tracking-wider text-slate-800">
                           Landed Cost Breakdown ({quantity.toLocaleString()} units)
                         </span>
-                        <span className="text-xs font-mono font-bold text-cyan-600 dark:text-cyan-400">
+                        <span className="text-xs font-mono font-bold text-sky-700">
                           ₹{productDetail.landed_cost.effective_landed_unit_cost.toFixed(2)} / unit
                         </span>
                       </div>
 
-                      <div className="divide-y divide-slate-200 dark:divide-slate-700/60 text-xs">
+                      <div className="divide-y divide-slate-100 text-xs">
                         <div className="py-2 flex justify-between">
                           <span className="text-slate-500">Base Unit Price</span>
-                          <span className="font-mono font-medium">₹{productDetail.landed_cost.base_unit_price.toFixed(2)}</span>
+                          <span className="font-mono font-medium text-slate-800">₹{productDetail.landed_cost.base_unit_price.toFixed(2)}</span>
                         </div>
                         <div className="py-2 flex justify-between">
                           <span className="text-slate-500">Effective Unit Price (Tiered)</span>
-                          <span className="font-mono font-medium text-emerald-600 dark:text-emerald-400">
+                          <span className="font-mono font-medium text-emerald-700">
                             ₹{productDetail.landed_cost.effective_unit_price.toFixed(2)}
                           </span>
                         </div>
                         <div className="py-2 flex justify-between">
                           <span className="text-slate-500">Subtotal</span>
-                          <span className="font-mono">₹{productDetail.landed_cost.subtotal.toLocaleString()}</span>
+                          <span className="font-mono text-slate-800">₹{productDetail.landed_cost.subtotal.toLocaleString()}</span>
                         </div>
                         <div className="py-2 flex justify-between">
                           <span className="text-slate-500">Logistics & Freight ({productDetail.logistics.distance_km} km)</span>
-                          <span className="font-mono">₹{productDetail.landed_cost.logistics_total.toLocaleString()}</span>
+                          <span className="font-mono text-slate-800">₹{productDetail.landed_cost.logistics_total.toLocaleString()}</span>
                         </div>
                         <div className="py-2 flex justify-between">
                           <span className="text-slate-500">Packaging</span>
-                          <span className="font-mono">₹{productDetail.landed_cost.packaging_total.toLocaleString()}</span>
+                          <span className="font-mono text-slate-800">₹{productDetail.landed_cost.packaging_total.toLocaleString()}</span>
                         </div>
                         <div className="py-2 flex justify-between">
-                          <span className="text-slate-500">Cargo & Marine Insurance</span>
-                          <span className="font-mono">₹{productDetail.landed_cost.insurance_total.toLocaleString()}</span>
+                          <span className="text-slate-500">Cargo & Transit Insurance</span>
+                          <span className="font-mono text-slate-800">₹{productDetail.landed_cost.insurance_total.toLocaleString()}</span>
                         </div>
                         <div className="py-2 flex justify-between">
                           <span className="text-slate-500">GST / Tax ({productDetail.landed_cost.tax_rate_percent}%)</span>
-                          <span className="font-mono">₹{productDetail.landed_cost.tax_amount.toLocaleString()}</span>
+                          <span className="font-mono text-slate-800">₹{productDetail.landed_cost.tax_amount.toLocaleString()}</span>
                         </div>
-                        <div className="py-2.5 flex justify-between font-bold text-slate-900 dark:text-white text-sm">
+                        <div className="py-2.5 flex justify-between font-bold text-slate-900 text-sm bg-slate-50 px-2 rounded-lg">
                           <span>Total Landed Batch Commitment</span>
-                          <span className="font-mono text-cyan-600 dark:text-cyan-400">
+                          <span className="font-mono text-sky-700">
                             ₹{productDetail.landed_cost.total_landed_cost.toLocaleString()}
                           </span>
                         </div>
+                      </div>
+                    </div>
+
+                    {/* Indian Logistics & Highway Corridor Card */}
+                    <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-xs uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
+                          <Truck className="w-4 h-4 text-sky-600" />
+                          Indian Logistics & Corridor Model
+                        </span>
+                        <span className="text-xs font-mono font-bold text-slate-700 bg-slate-100 px-2.5 py-0.5 rounded-full border border-slate-200">
+                          {productDetail.logistics.transport_mode === 'road_express' ? 'NH Highway Express' : productDetail.logistics.transport_mode}
+                        </span>
+                      </div>
+
+                      <div className="divide-y divide-slate-100 text-xs">
+                        <div className="py-2 flex justify-between">
+                          <span className="text-slate-500">Dispatch Facility (Origin)</span>
+                          <span className="font-medium text-slate-900 text-right">
+                            {productDetail.supplier.city}, {productDetail.supplier.country}
+                          </span>
+                        </div>
+                        <div className="py-2 flex justify-between">
+                          <span className="text-slate-500">Delivery Hub (Destination)</span>
+                          <span className="font-medium text-slate-900 text-right">
+                            {productDetail.logistics.destination_hub || destinationHub}
+                          </span>
+                        </div>
+                        <div className="py-2 flex justify-between">
+                          <span className="text-slate-500">Route Distance (NH Corridor)</span>
+                          <span className="font-mono text-slate-900">
+                            {productDetail.logistics.road_distance_km || productDetail.logistics.distance_km} km
+                            <span className="text-[10px] text-slate-400 ml-1">({productDetail.logistics.corridor_factor || 1.28}x winding factor)</span>
+                          </span>
+                        </div>
+                        <div className="py-2 flex justify-between">
+                          <span className="text-slate-500">Production Preparation</span>
+                          <span className="font-mono text-slate-900">{productDetail.logistics.production_prep_days || 2} business days</span>
+                        </div>
+                        <div className="py-2 flex justify-between">
+                          <span className="text-slate-500">Dispatch Staging Readiness</span>
+                          <span className="font-mono text-slate-900">{productDetail.logistics.dispatch_readiness_days || 1} business day</span>
+                        </div>
+                        <div className="py-2 flex justify-between">
+                          <span className="text-slate-500">Highway Transit Duration</span>
+                          <span className="font-mono text-slate-900">{productDetail.logistics.transit_days} business days (~450 km/day)</span>
+                        </div>
+                        <div className="py-2 flex justify-between">
+                          <span className="text-slate-500">Dock QA Receiving Buffer</span>
+                          <span className="font-mono text-slate-900">{productDetail.logistics.receiving_buffer_days || 1} business day</span>
+                        </div>
+                        <div className="py-2.5 flex justify-between font-bold text-slate-900 bg-sky-50/50 px-2 rounded-lg">
+                          <span className="text-sky-950">Total Delivery Lead Time</span>
+                          <span className="font-mono text-sky-700">
+                            {productDetail.logistics.total_delivery_lead_time_days} business days (~{productDetail.logistics.estimated_calendar_days} calendar days)
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="text-[11px] text-slate-500 pt-1 flex items-center justify-between">
+                        <span>Model Provenance: {productDetail.logistics.data_provenance}</span>
+                        <span className="text-emerald-700 font-medium">✓ Validated Route</span>
                       </div>
                     </div>
 

@@ -33,6 +33,7 @@ from app.models.enterprise import (
 from app.api.routes_auth import get_current_user, EnterpriseUser
 from app.services.pricing_calculation_engine import PricingCalculationEngine, LandedCostBreakdown
 from app.services.supplier_scorecard_engine import SupplierScorecardEngine
+from app.services.indian_logistics_service import IndianLogisticsService
 from app.agents.specialized_agents import explanation_agent
 
 
@@ -41,36 +42,44 @@ router = APIRouter(prefix="/sourcing", tags=["Component Sourcing Intelligence"])
 # ---------------- DESTINATION HUBS ----------------
 MANUFACTURING_HUBS = [
     {
-        "id": "hub-chennai",
-        "name": "Chennai Logistics Park & Sriperumbudur Hub",
-        "state": "Tamil Nadu, India",
-        "lat": 12.9863,
-        "lng": 79.9722,
-        "freight_index": 1.0,
+        "id": "dest-blr-devanahalli",
+        "name": "Bengaluru Electronics Manufacturing Hub (Foxconn-Apple Corridor)",
+        "city": "Bengaluru Rural (Devanahalli)",
+        "state": "Karnataka",
+        "pin_code": "562110",
+        "lat": 13.2450,
+        "lng": 77.7126,
+        "freight_index": 0.98,
         "is_primary": True,
     },
     {
-        "id": "hub-noida",
-        "name": "Noida Electronic City & Greater Noida Hub",
-        "state": "Uttar Pradesh, India",
+        "id": "dest-sriperumbudur",
+        "name": "Chennai Logistics Park & Sriperumbudur Facility",
+        "city": "Sriperumbudur (Kanchipuram)",
+        "state": "Tamil Nadu",
+        "pin_code": "602105",
+        "lat": 12.9863,
+        "lng": 79.9722,
+        "freight_index": 1.0,
+        "is_primary": False,
+    },
+    {
+        "id": "dest-noida-electronic-city",
+        "name": "Noida Electronics Cluster Hub",
+        "city": "Noida",
+        "state": "Uttar Pradesh",
+        "pin_code": "201301",
         "lat": 28.5355,
         "lng": 77.3910,
         "freight_index": 1.05,
         "is_primary": False,
     },
     {
-        "id": "hub-bengaluru",
-        "name": "Bengaluru Hardware Park & Devanahalli Hub",
-        "state": "Karnataka, India",
-        "lat": 13.2450,
-        "lng": 77.7126,
-        "freight_index": 0.98,
-        "is_primary": False,
-    },
-    {
-        "id": "hub-hyderabad",
-        "name": "Hyderabad Electronics SEZ & Shamshabad Hub",
-        "state": "Telangana, India",
+        "id": "dest-hyderabad-fab-city",
+        "name": "Hyderabad Fab City Facility",
+        "city": "Hyderabad",
+        "state": "Telangana",
+        "pin_code": "501218",
         "lat": 17.2403,
         "lng": 78.4294,
         "freight_index": 1.02,
@@ -79,17 +88,60 @@ MANUFACTURING_HUBS = [
 ]
 
 
+def resolve_destination(dest_name_or_id: Optional[str], org: Optional[Organization] = None) -> Dict[str, Any]:
+    """Resolves delivery destination dynamically from buyer organization settings or fallback."""
+    if org and org.settings_json:
+        dests = org.settings_json.get("delivery_destinations", [])
+        if dest_name_or_id:
+            cleaned = dest_name_or_id.strip().lower()
+            for d in dests:
+                if (
+                    d.get("id", "").lower() == cleaned
+                    or d.get("name", "").lower() == cleaned
+                    or cleaned in d.get("name", "").lower()
+                ):
+                    return {
+                        "id": d.get("id"),
+                        "name": d.get("name"),
+                        "city": d.get("city", "Bengaluru"),
+                        "state": d.get("state", "Karnataka"),
+                        "pin_code": d.get("pin_code", "562110"),
+                        "lat": d.get("lat", 13.2450),
+                        "lng": d.get("lng", 77.7126),
+                        "freight_index": 1.0,
+                        "is_primary": d.get("is_default", False),
+                    }
+        # Fallback to default in settings
+        default_d = next((d for d in dests if d.get("is_default")), dests[0] if dests else None)
+        if default_d:
+            return {
+                "id": default_d.get("id"),
+                "name": default_d.get("name"),
+                "city": default_d.get("city", "Bengaluru"),
+                "state": default_d.get("state", "Karnataka"),
+                "pin_code": default_d.get("pin_code", "562110"),
+                "lat": default_d.get("lat", 13.2450),
+                "lng": default_d.get("lng", 77.7126),
+                "freight_index": 1.0,
+                "is_primary": True,
+            }
+
+    # Fallback to static MANUFACTURING_HUBS matching
+    if dest_name_or_id:
+        cleaned = dest_name_or_id.strip().lower()
+        match = next(
+            (h for h in MANUFACTURING_HUBS if h["name"].lower() == cleaned or h["id"].lower() == cleaned or cleaned in h["name"].lower()),
+            None
+        )
+        if match:
+            return match
+
+    return MANUFACTURING_HUBS[0]
+
+
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     """Calculates great-circle distance between two GPS coordinates in kilometers."""
-    R = 6371.0
-    dlat = math.radians(lat2 - lat1)
-    dlon = math.radians(lon2 - lon1)
-    a = (
-        math.sin(dlat / 2.0) ** 2
-        + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(dlon / 2.0) ** 2
-    )
-    c = 2.0 * math.atan2(math.sqrt(a), math.sqrt(1.0 - a))
-    return round(R * c, 1)
+    return IndianLogisticsService.haversine_km(lat1, lon1, lat2, lon2)
 
 
 # ---------------- SCHEMAS ----------------
@@ -98,7 +150,7 @@ class SourcingSearchRequest(BaseModel):
     keyword: Optional[str] = None
     component_id: Optional[str] = None
     quantity: float = Field(default=50000.0, ge=1.0)
-    destination_hub: str = "Chennai Logistics Park & Sriperumbudur Hub"
+    destination_hub: Optional[str] = None
     max_lead_time_days: Optional[int] = None
     max_budget_per_unit: Optional[float] = None
     min_otif_percent: Optional[float] = None
@@ -110,7 +162,7 @@ class SourcingSearchRequest(BaseModel):
 class SourcingRecommendRequest(BaseModel):
     component_id: str
     quantity: float = Field(default=50000.0, ge=1.0)
-    destination_hub: str = "Chennai Logistics Park & Sriperumbudur Hub"
+    destination_hub: Optional[str] = None
     strategy: str = Field(default="balanced")  # 'lowest_cost' | 'fastest_delivery' | 'highest_reliability' | 'balanced' | 'resilience'
     top_k: int = Field(default=3, ge=1, le=10)
 
@@ -137,7 +189,7 @@ class ShortlistRequest(BaseModel):
 class SourcingReportCreateRequest(BaseModel):
     component_id: str
     quantity: float = 50000.0
-    destination_hub: str = "Chennai Logistics Park & Sriperumbudur Hub"
+    destination_hub: Optional[str] = None
     strategy: str = "balanced"
     top_k: int = 3
     notes: Optional[str] = None
@@ -146,8 +198,14 @@ class SourcingReportCreateRequest(BaseModel):
 # ---------------- ENDPOINTS ----------------
 
 @router.get("/destinations")
-def get_destinations():
-    """Lists manufacturing destination hubs with GPS coordinates and freight multipliers."""
+def get_destinations(
+    db: Session = Depends(get_sync_db),
+    current_user: EnterpriseUser = Depends(get_current_user),
+):
+    """Lists manufacturing destination hubs with GPS coordinates, reading from buyer profile settings."""
+    org = db.query(Organization).filter(Organization.id == current_user.organization_id).first()
+    if org and org.settings_json and org.settings_json.get("delivery_destinations"):
+        return org.settings_json["delivery_destinations"]
     return MANUFACTURING_HUBS
 
 
@@ -241,7 +299,8 @@ def search_and_compare_suppliers(
             raise HTTPException(status_code=404, detail="No components found in master catalog.")
 
     # 2. Resolve Destination Hub
-    hub = next((h for h in MANUFACTURING_HUBS if h["name"] == req.destination_hub), MANUFACTURING_HUBS[0])
+    current_org = db.query(Organization).filter(Organization.id == current_user.organization_id).first()
+    hub = resolve_destination(req.destination_hub, current_org)
 
     # 3. Query all catalog items and suppliers for this component
     catalog_query = (
@@ -275,8 +334,26 @@ def search_and_compare_suppliers(
     excluded_count = 0
 
     for cat_item, supp in items:
-        # Distance calculation
-        dist_km = haversine_km(supp.lat, supp.lng, hub["lat"], hub["lng"])
+        # Transparent Indian logistics and lead-time estimation
+        logistics = IndianLogisticsService.estimate_logistics(
+            origin_city=supp.city or "Sriperumbudur",
+            origin_state=supp.state or "Tamil Nadu",
+            origin_lat=supp.lat,
+            origin_lng=supp.lng,
+            destination_name=hub["name"],
+            destination_city=hub.get("city", "Bengaluru"),
+            destination_state=hub.get("state", "Karnataka"),
+            destination_lat=hub["lat"],
+            destination_lng=hub["lng"],
+            base_production_days=cat_item.lead_time_days,
+            stock_on_hand=cat_item.stock_on_hand,
+            requested_quantity=req.quantity,
+            base_unit_price=cat_item.unit_price,
+            base_logistics_rate_per_unit=cat_item.logistics_cost_per_unit,
+            origin_pin_code=supp.pin_code,
+            destination_pin_code=hub.get("pin_code"),
+        )
+        dist_km = logistics.estimated_road_distance_km
 
         # Check hard eligibility constraints
         is_eligible = True
@@ -302,10 +379,10 @@ def search_and_compare_suppliers(
                 f"Requested quantity ({int(req.quantity):,}) exceeds monthly capacity ({int(cat_item.monthly_capacity):,})"
             )
 
-        if req.max_lead_time_days and cat_item.lead_time_days > req.max_lead_time_days:
+        if req.max_lead_time_days and logistics.lead_time_breakdown.total_delivery_lead_time_days > req.max_lead_time_days:
             is_eligible = False
             exclusion_reasons.append(
-                f"Lead time ({cat_item.lead_time_days} days) exceeds maximum requirement ({req.max_lead_time_days} days)"
+                f"Total delivery lead time ({logistics.lead_time_breakdown.total_delivery_lead_time_days} days) exceeds maximum requirement ({req.max_lead_time_days} days)"
             )
 
         if req.max_budget_per_unit and cat_item.unit_price > req.max_budget_per_unit:
@@ -337,10 +414,8 @@ def search_and_compare_suppliers(
             exclusion_reasons.append("Not designated as a Strategic Preferred Partner")
 
         # Deterministic Landed Cost Calculation
-        # Dynamic freight scaling based on distance to destination hub
-        dist_factor = max(0.5, min(2.5, dist_km / 3500.0))
-        unit_freight = round(cat_item.logistics_cost_per_unit * dist_factor * hub["freight_index"], 2)
-        unit_insurance = round(cat_item.unit_price * (cat_item.insurance_rate_percent / 100.0), 2)
+        unit_freight = logistics.unit_freight_inr
+        unit_insurance = logistics.unit_insurance_inr
 
         landed_calc = PricingCalculationEngine.calculate_landed_cost(
             quantity=req.quantity,
@@ -360,10 +435,8 @@ def search_and_compare_suppliers(
             risk_warnings.append(f"High capacity allocation: Order consumes {round((req.quantity/cat_item.monthly_capacity)*100)}% of monthly capacity")
         if supp.defect_rate_ppm > 150.0:
             risk_warnings.append(f"Elevated PPM defect rate ({supp.defect_rate_ppm:.0f} PPM)")
-        if dist_km > 4000.0:
-            risk_warnings.append(f"International freight exposure ({int(dist_km):,} km to {hub['name']})")
-        if supp.country not in ["India"]:
-            risk_warnings.append(f"Cross-border customs & tariff risk ({supp.country})")
+        if logistics.lead_time_breakdown.estimated_transit_days >= 4:
+            risk_warnings.append(f"Long-haul interstate freight ({int(dist_km):,} km road corridor to {hub['name']})")
 
         # Build supplier comparison item (strictly scrubbed of seller private margins!)
         supplier_result = {
@@ -375,7 +448,10 @@ def search_and_compare_suppliers(
             "location": supp.location,
             "country": supp.country,
             "city": supp.city,
+            "state": supp.state,
+            "pin_code": supp.pin_code,
             "distance_km": dist_km,
+            "geodesic_distance_km": logistics.geodesic_distance_km,
             "destination_hub": hub["name"],
             "model_number": cat_item.model_number or f"{supp.name[:3].upper()}-{target_comp.sku}",
             "manufacturer_name": cat_item.manufacturer_name or supp.name,
@@ -384,6 +460,10 @@ def search_and_compare_suppliers(
             "delivery_terms": cat_item.delivery_terms,
             "payment_terms": cat_item.payment_terms,
             "lead_time_days": cat_item.lead_time_days,
+            "estimated_transit_days": logistics.lead_time_breakdown.estimated_transit_days,
+            "total_delivery_lead_time_days": logistics.lead_time_breakdown.total_delivery_lead_time_days,
+            "lead_time_breakdown": logistics.lead_time_breakdown.model_dump(),
+            "logistics": logistics.model_dump(),
             "min_order_qty": cat_item.min_order_qty,
             "monthly_capacity": cat_item.monthly_capacity,
             "stock_on_hand": cat_item.stock_on_hand,
@@ -487,21 +567,36 @@ def get_supplier_product_detail(
     if not cat_item:
         raise HTTPException(status_code=404, detail="Supplier does not offer this component in catalog")
 
-    hub = next((h for h in MANUFACTURING_HUBS if h["name"] == destination_hub), MANUFACTURING_HUBS[0])
-    dist_km = haversine_km(supp.lat, supp.lng, hub["lat"], hub["lng"])
+    current_org = db.query(Organization).filter(Organization.id == current_user.organization_id).first()
+    hub = resolve_destination(destination_hub, current_org)
 
-    dist_factor = max(0.5, min(2.5, dist_km / 3500.0))
-    unit_freight = round(cat_item.logistics_cost_per_unit * dist_factor * hub["freight_index"], 2)
-    unit_insurance = round(cat_item.unit_price * (cat_item.insurance_rate_percent / 100.0), 2)
+    logistics = IndianLogisticsService.estimate_logistics(
+        origin_city=supp.city or "Sriperumbudur",
+        origin_state=supp.state or "Tamil Nadu",
+        origin_lat=supp.lat,
+        origin_lng=supp.lng,
+        destination_name=hub["name"],
+        destination_city=hub.get("city", "Bengaluru"),
+        destination_state=hub.get("state", "Karnataka"),
+        destination_lat=hub["lat"],
+        destination_lng=hub["lng"],
+        base_production_days=cat_item.lead_time_days,
+        stock_on_hand=cat_item.stock_on_hand,
+        requested_quantity=quantity,
+        base_unit_price=cat_item.unit_price,
+        base_logistics_rate_per_unit=cat_item.logistics_cost_per_unit,
+        origin_pin_code=supp.pin_code,
+        destination_pin_code=hub.get("pin_code"),
+    )
 
     landed_calc = PricingCalculationEngine.calculate_landed_cost(
         quantity=quantity,
         base_unit_price=cat_item.unit_price,
         volume_tiers=cat_item.volume_tiers_json or [],
         discount_percent=0.0,
-        logistics_per_unit=unit_freight,
+        logistics_per_unit=logistics.unit_freight_inr,
         packaging_per_unit=cat_item.packaging_cost_per_unit,
-        insurance_per_unit=unit_insurance,
+        insurance_per_unit=logistics.unit_insurance_inr,
         tax_rate_percent=cat_item.tax_rate_percent,
         currency=cat_item.currency,
     )
@@ -528,6 +623,8 @@ def get_supplier_product_detail(
             "location": supp.location,
             "country": supp.country,
             "city": supp.city,
+            "state": supp.state,
+            "pin_code": supp.pin_code,
             "status": supp.status,
             "reliability_score": supp.reliability_score,
             "quality_rating": supp.quality_rating,
@@ -561,12 +658,7 @@ def get_supplier_product_detail(
             "volume_tiers": cat_item.volume_tiers_json or [],
             "specifications": cat_item.specifications_json or comp.specifications_json or {},
         },
-        "logistics": {
-            "destination_hub": hub["name"],
-            "distance_km": dist_km,
-            "estimated_transit_days": max(2, int(dist_km / 1200.0) + 1),
-            "customs_clearance_required": (supp.country != "India"),
-        },
+        "logistics": logistics.model_dump(),
         "landed_cost": landed_calc.__dict__,
         "is_shortlisted": is_shortlisted,
     }
@@ -582,7 +674,7 @@ def generate_top_recommendations(
     
     4-Stage Authoritative Architecture:
     - Stage A: Hard Eligibility Filtering (Capacity, Active Status, MOQ)
-    - Stage B: Deterministic Landed Cost Calculation
+    - Stage B: Location-Aware Logistics & Deterministic Landed Cost Calculation
     - Stage C: Multi-Criteria Decision Analysis (MCDA) Scoring across Strategy Weights
     - Stage D: Grounded Natural Language Explanation
     """
@@ -590,7 +682,8 @@ def generate_top_recommendations(
     if not comp:
         raise HTTPException(status_code=404, detail="Component not found")
 
-    hub = next((h for h in MANUFACTURING_HUBS if h["name"] == req.destination_hub), MANUFACTURING_HUBS[0])
+    current_org = db.query(Organization).filter(Organization.id == current_user.organization_id).first()
+    hub = resolve_destination(req.destination_hub, current_org)
 
     # Fetch all suppliers for component
     catalog_items = (
@@ -618,15 +711,13 @@ def generate_top_recommendations(
         if cat_item.monthly_capacity < req.quantity:
             exclusions.append(f"Monthly capacity ({int(cat_item.monthly_capacity):,}) is below order quantity")
 
-        dist_km = haversine_km(supp.lat, supp.lng, hub["lat"], hub["lng"])
-
         if exclusions:
             exclusion_log.append({
                 "supplier_name": supp.name,
                 "reasons": exclusions,
             })
         else:
-            eligible_candidates.append((cat_item, supp, dist_km))
+            eligible_candidates.append((cat_item, supp))
 
     if not eligible_candidates:
         raise HTTPException(
@@ -634,21 +725,36 @@ def generate_top_recommendations(
             detail=f"All suppliers were disqualified during Stage A eligibility screening. Reasons: {exclusion_log}"
         )
 
-    # ---------------- STAGE B: Deterministic Landed Cost ----------------
+    # ---------------- STAGE B: Location-Aware Logistics & Deterministic Landed Cost ----------------
     scored_candidates = []
-    for cat_item, supp, dist_km in eligible_candidates:
-        dist_factor = max(0.5, min(2.5, dist_km / 3500.0))
-        unit_freight = round(cat_item.logistics_cost_per_unit * dist_factor * hub["freight_index"], 2)
-        unit_insurance = round(cat_item.unit_price * (cat_item.insurance_rate_percent / 100.0), 2)
+    for cat_item, supp in eligible_candidates:
+        logistics = IndianLogisticsService.estimate_logistics(
+            origin_city=supp.city or "Sriperumbudur",
+            origin_state=supp.state or "Tamil Nadu",
+            origin_lat=supp.lat,
+            origin_lng=supp.lng,
+            destination_name=hub["name"],
+            destination_city=hub.get("city", "Bengaluru"),
+            destination_state=hub.get("state", "Karnataka"),
+            destination_lat=hub["lat"],
+            destination_lng=hub["lng"],
+            base_production_days=cat_item.lead_time_days,
+            stock_on_hand=cat_item.stock_on_hand,
+            requested_quantity=req.quantity,
+            base_unit_price=cat_item.unit_price,
+            base_logistics_rate_per_unit=cat_item.logistics_cost_per_unit,
+            origin_pin_code=supp.pin_code,
+            destination_pin_code=hub.get("pin_code"),
+        )
 
         landed_calc = PricingCalculationEngine.calculate_landed_cost(
             quantity=req.quantity,
             base_unit_price=cat_item.unit_price,
             volume_tiers=cat_item.volume_tiers_json or [],
             discount_percent=0.0,
-            logistics_per_unit=unit_freight,
+            logistics_per_unit=logistics.unit_freight_inr,
             packaging_per_unit=cat_item.packaging_cost_per_unit,
-            insurance_per_unit=unit_insurance,
+            insurance_per_unit=logistics.unit_insurance_inr,
             tax_rate_percent=cat_item.tax_rate_percent,
             currency=cat_item.currency,
         )
@@ -656,7 +762,9 @@ def generate_top_recommendations(
         scored_candidates.append({
             "supplier": supp,
             "catalog_item": cat_item,
-            "dist_km": dist_km,
+            "logistics": logistics,
+            "total_lead_time_days": logistics.lead_time_breakdown.total_delivery_lead_time_days,
+            "dist_km": logistics.estimated_road_distance_km,
             "landed": landed_calc,
         })
 
@@ -673,7 +781,7 @@ def generate_top_recommendations(
 
     # Extract ranges for normalization
     costs = [c["landed"].effective_landed_unit_cost for c in scored_candidates]
-    lead_times = [c["catalog_item"].lead_time_days for c in scored_candidates]
+    lead_times = [c["total_lead_time_days"] for c in scored_candidates]
     reliabilities = [c["supplier"].reliability_score for c in scored_candidates]
     qualities = [c["supplier"].quality_rating for c in scored_candidates]
     distances = [c["dist_km"] for c in scored_candidates]
@@ -689,11 +797,13 @@ def generate_top_recommendations(
         s = cand["supplier"]
         ci = cand["catalog_item"]
         lc = cand["landed"]
+        log = cand["logistics"]
         d = cand["dist_km"]
+        t_lt = cand["total_lead_time_days"]
 
         # Normalized Scores (0 - 100, higher is better)
         cost_score = 100.0 * (1.0 - (lc.effective_landed_unit_cost - min_c) / (max_c - min_c)) if max_c > min_c else 100.0
-        lt_score = 100.0 * (1.0 - (ci.lead_time_days - min_lt) / (max_lt - min_lt)) if max_lt > min_lt else 100.0
+        lt_score = 100.0 * (1.0 - (t_lt - min_lt) / (max_lt - min_lt)) if max_lt > min_lt else 100.0
         rel_score = 100.0 * ((s.reliability_score - min_rel) / (max_rel - min_rel)) if max_rel > min_rel else 100.0
         qual_score = 100.0 * ((s.quality_rating - min_q) / (max_q - min_q)) if max_q > min_q else 100.0
         dist_score = 100.0 * (1.0 - (d - min_d) / (max_d - min_d)) if max_d > min_d else 100.0
@@ -720,11 +830,19 @@ def generate_top_recommendations(
             "location": s.location,
             "country": s.country,
             "city": s.city,
+            "state": s.state,
+            "pin_code": s.pin_code,
             "distance_km": d,
+            "geodesic_distance_km": log.geodesic_distance_km,
+            "destination_hub": hub["name"],
             "model_number": ci.model_number,
             "manufacturer_name": ci.manufacturer_name or s.name,
             "quality_grade": ci.quality_grade,
             "lead_time_days": ci.lead_time_days,
+            "estimated_transit_days": log.lead_time_breakdown.estimated_transit_days,
+            "total_delivery_lead_time_days": t_lt,
+            "lead_time_breakdown": log.lead_time_breakdown.model_dump(),
+            "logistics": log.model_dump(),
             "min_order_qty": ci.min_order_qty,
             "monthly_capacity": ci.monthly_capacity,
             "stock_on_hand": ci.stock_on_hand,
@@ -762,7 +880,7 @@ def generate_top_recommendations(
     prompt_context = f"""
 Component: {comp.name} ({comp.category})
 Target Batch Quantity: {int(req.quantity):,} units
-Destination Hub: {hub['name']}
+Destination Hub: {hub['name']} ({hub.get('city', '')}, {hub.get('state', '')})
 Optimization Strategy: {req.strategy.upper()}
 Top Recommended Suppliers:
 {json.dumps([{
@@ -770,7 +888,10 @@ Top Recommended Suppliers:
     'name': r['supplier_name'],
     'score': r['scores']['composite_score'],
     'landed_unit_cost': r['landed_cost']['effective_landed_unit_cost'],
-    'lead_time_days': r['lead_time_days'],
+    'total_delivery_lead_time_days': r['total_delivery_lead_time_days'],
+    'production_prep_days': r['lead_time_breakdown']['production_prep_days'],
+    'estimated_transit_days': r['lead_time_breakdown']['estimated_transit_days'],
+    'road_distance_km': r['distance_km'],
     'otif_rate': r['otif_rate_percent'],
     'defect_ppm': r['defect_rate_ppm'],
     'tier': r['tier'],
@@ -783,19 +904,28 @@ Top Recommended Suppliers:
         # Fallback structured explanation
         runner_up = top_rankings[1] if len(top_rankings) > 1 else None
         savings = (
-            f"providing a ₹{(runner_up['landed_cost']['effective_landed_unit_cost'] - winner['landed_cost']['effective_landed_unit_cost']):.2f}/unit cost advantage over #{runner_up['rank']} {runner_up['supplier_name']}"
+            f"providing a ₹{(runner_up['landed_cost']['effective_landed_unit_cost'] - winner['landed_cost']['effective_landed_unit_cost']):.2f}/unit landed cost advantage over #{runner_up['rank']} {runner_up['supplier_name']}"
             if runner_up and runner_up['landed_cost']['effective_landed_unit_cost'] > winner['landed_cost']['effective_landed_unit_cost']
-            else "demonstrating superior multi-criteria alignment across cost, reliability, and logistics SLA"
+            else "demonstrating superior multi-criteria alignment across cost, lead time, and domestic freight corridor SLA"
+        )
+        lead_time_comp = (
+            f" (delivering in {winner['total_delivery_lead_time_days']} business days vs {runner_up['total_delivery_lead_time_days']} days for #{runner_up['rank']} {runner_up['supplier_name']}, saving {runner_up['total_delivery_lead_time_days'] - winner['total_delivery_lead_time_days']} days in transit)"
+            if runner_up and runner_up['total_delivery_lead_time_days'] > winner['total_delivery_lead_time_days']
+            else f" with a total delivery lead time of {winner['total_delivery_lead_time_days']} business days"
         )
         explanation = (
             f"Under the {req.strategy.replace('_', ' ').title()} sourcing policy, #{winner['rank']} {winner['supplier_name']} "
             f"achieved the highest composite score of {winner['scores']['composite_score']}/100. "
             f"The recommendation is grounded by an effective landed unit cost of ₹{winner['landed_cost']['effective_landed_unit_cost']:,.2f} "
-            f"(Total landed batch cost: ₹{winner['landed_cost']['total_landed_cost']:,.2f} inclusive of 18% GST and freight), "
-            f"{savings}. "
-            f"With an OTIF delivery record of {winner['otif_rate_percent']:.1f}%, defect rate of {winner['defect_rate_ppm']:.0f} PPM, "
-            f"and a committed lead time of {winner['lead_time_days']} days to {hub['name']}, this allocation maximizes production resilience "
-            f"while remaining within budgetary guidelines."
+            f"(Total landed batch cost: ₹{winner['landed_cost']['total_landed_cost']:,.2f} inclusive of 18% GST and highway freight), "
+            f"{savings}{lead_time_comp}. "
+            f"Logistics breakdown to {hub['name']} ({int(winner['distance_km']):,} km highway route): "
+            f"{winner['lead_time_breakdown']['production_prep_days']}d production prep, "
+            f"{winner['lead_time_breakdown']['dispatch_readiness_days']}d dispatch readiness, "
+            f"{winner['lead_time_breakdown']['estimated_transit_days']}d highway transit, and "
+            f"{winner['lead_time_breakdown']['receiving_buffer_days']}d receiving buffer. "
+            f"With an OTIF delivery record of {winner['otif_rate_percent']:.1f}% and defect rate of {winner['defect_rate_ppm']:.0f} PPM, "
+            f"this allocation maximizes production resilience under Indian logistics conditions."
         )
 
     # Update or persist priority allocation in database
@@ -944,7 +1074,7 @@ def create_sourcing_report(
             "content": {
                 "total_industry_suppliers_in_registry": rec_result["evaluation_summary"]["total_candidates_screened"],
                 "screened_eligible_suppliers": rec_result["evaluation_summary"]["eligible_candidates_count"],
-                "geographic_spread": "South Korea, Taiwan, Japan, China, India, United States, Germany",
+                "geographic_spread": "Domestic Indian Manufacturing Corridors (Tamil Nadu, Karnataka, Telangana, Uttar Pradesh, Gujarat, Maharashtra, Haryana, Andhra Pradesh, Rajasthan)",
             }
         },
         {

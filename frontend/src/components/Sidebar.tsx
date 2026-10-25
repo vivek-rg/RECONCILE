@@ -85,7 +85,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     if (['sourcing', 'components', 'rfqs', 'scorecards', 'suppliers'].includes(activeTab)) return 'sourcing';
     if (['negotiation', 'negotiations', 'agent-activity'].includes(activeTab)) return 'negotiation';
     if (['reports', 'reports-hub', 'recommendations', 'simulator', 'risk-graph', 'decision-ledger', 'reconciliation'].includes(activeTab)) return 'reports';
-    if (['company-policies', 'governance', 'ai-governance', 'contracts-orders', 'operations', 'audit', 'data-quality', 'executions'].includes(activeTab)) return 'company-policies';
+    if (['company-policies', 'buyer-profile', 'governance', 'ai-governance', 'contracts-orders', 'operations', 'audit', 'data-quality', 'executions'].includes(activeTab)) return 'company-policies';
     if (activeTab === 'seller-workspace') return 'seller-workspace';
     return 'dashboard';
   };

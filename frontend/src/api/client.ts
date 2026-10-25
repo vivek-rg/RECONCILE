@@ -638,6 +638,42 @@ export const api = {
     window.URL.revokeObjectURL(url);
     document.body.removeChild(a);
   },
+
+  // Phase 6: India Locations & Buyer Profile Settings
+  getBuyerProfile: () =>
+    fetchJson<import('../types').BuyerProfileResponse>('/organization/buyer-profile'),
+  updateBuyerProfile: (data: { legal_name?: string; display_name?: string; registered_office?: any; logistics_preferences?: any }) =>
+    fetchJson<{ status: string; profile: import('../types').BuyerProfileResponse }>('/organization/buyer-profile', {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+  addDeliveryDestination: (data: any) =>
+    fetchJson<{ status: string; destination: import('../types').BuyerDeliveryDestination }>('/organization/delivery-destinations', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  updateDeliveryDestination: (destId: string, data: any) =>
+    fetchJson<{ status: string; destination: import('../types').BuyerDeliveryDestination }>(`/organization/delivery-destinations/${destId}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+  deleteDeliveryDestination: (destId: string) =>
+    fetchJson<{ status: string; message: string }>(`/organization/delivery-destinations/${destId}`, {
+      method: 'DELETE',
+    }),
+  setDefaultDeliveryDestination: (destId: string) =>
+    fetchJson<{ status: string; message: string }>(`/organization/delivery-destinations/${destId}/set-default`, {
+      method: 'POST',
+    }),
+  getIndiaStates: () =>
+    fetchJson<import('../types').IndianState[]>('/locations/india/states'),
+  getIndiaCities: (state?: string) =>
+    fetchJson<string[]>(state ? `/locations/india/cities?state=${encodeURIComponent(state)}` : '/locations/india/cities'),
+  validateIndiaLocation: (data: { state: string; city: string; pin_code: string }) =>
+    fetchJson<import('../types').LocationValidationResponse>('/locations/india/validate', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
 };
 
 

@@ -22,6 +22,7 @@ import { AiGovernanceView } from './views/AiGovernanceView';
 import { FinancialReconciliationView } from './views/FinancialReconciliationView';
 import { DataQualityView } from './views/DataQualityView';
 import { IntelligenceReportsView } from './views/IntelligenceReportsView';
+import { BuyerProfileSettingsView } from './views/BuyerProfileSettingsView';
 import { CommandPalette } from './components/CommandPalette';
 import { AiCopilotModal } from './components/AiCopilotModal';
 import { BulkOperationsModal } from './components/BulkOperationsModal';
@@ -58,7 +59,7 @@ import {
 type SourcingSubTab = 'components' | 'rfqs' | 'suppliers' | 'scorecards';
 type NegotiationSubTab = 'negotiations' | 'agent-activity';
 type ReportsSubTab = 'reports-hub' | 'recommendations' | 'simulator' | 'risk-graph' | 'decision-ledger' | 'reconciliation';
-type CompanySubTab = 'governance' | 'ai-governance' | 'contracts-orders' | 'operations' | 'audit' | 'data-quality' | 'executions';
+type CompanySubTab = 'buyer-profile' | 'governance' | 'ai-governance' | 'contracts-orders' | 'operations' | 'audit' | 'data-quality' | 'executions';
 
 const AppContent: React.FC = () => {
   const { user, isSeller } = useAuth();
@@ -157,7 +158,7 @@ const AppContent: React.FC = () => {
       setNegotiationSubTab(target as NegotiationSubTab);
     } else if (['reports-hub', 'recommendations', 'simulator', 'risk-graph', 'decision-ledger', 'reconciliation'].includes(target)) {
       setReportsSubTab(target as ReportsSubTab);
-    } else if (['governance', 'ai-governance', 'contracts-orders', 'operations', 'audit', 'data-quality', 'executions'].includes(target)) {
+    } else if (['buyer-profile', 'governance', 'ai-governance', 'contracts-orders', 'operations', 'audit', 'data-quality', 'executions'].includes(target)) {
       setCompanySubTab(target as CompanySubTab);
     }
     setActiveTab(target);
@@ -223,7 +224,7 @@ const AppContent: React.FC = () => {
     ? (activeTab as ReportsSubTab)
     : reportsSubTab;
 
-  const currentCompanyTab: CompanySubTab = ['governance', 'ai-governance', 'contracts-orders', 'operations', 'audit', 'data-quality', 'executions'].includes(activeTab)
+  const currentCompanyTab: CompanySubTab = ['buyer-profile', 'governance', 'ai-governance', 'contracts-orders', 'operations', 'audit', 'data-quality', 'executions'].includes(activeTab)
     ? (activeTab as CompanySubTab)
     : companySubTab;
 
@@ -251,6 +252,7 @@ const AppContent: React.FC = () => {
     'decision-ledger': { category: 'Intelligence Reports', title: 'Autonomous Decision Ledger', subtitle: 'Cryptographically immutable record of autonomous optimization choices' },
     'reconciliation': { category: 'Intelligence Reports', title: '4-Way Financial Reconciliation', subtitle: 'Automated 4-way matching across PO, GRN, Inspection, and Supplier Invoice' },
     // Company & Policies Sub-Tabs
+    'buyer-profile': { category: 'Company & Policies', title: 'Buyer Profile & Multi-Hub Delivery Locations', subtitle: 'MCA corporate registration, Indian registered office, and multi-hub inbound logistics facilities' },
     'governance': { category: 'Company & Policies', title: 'Policy Engine & Human Approvals', subtitle: 'Enterprise guardrails, spend limits, and multi-signature authorization' },
     'ai-governance': { category: 'Company & Policies', title: 'AI Fleet Governance & Safety', subtitle: 'Latency telemetry, hallucination detectors, and model validation' },
     'contracts-orders': { category: 'Company & Policies', title: 'Contracts, Purchase Orders & Consignments', subtitle: 'Enterprise commercial commitments and multi-modal shipment tracking' },
@@ -569,6 +571,7 @@ const AppContent: React.FC = () => {
                   <div className="mb-6 flex flex-wrap items-center justify-between gap-3 bg-white/70 dark:bg-slate-900/70 p-2 rounded-2xl border border-slate-200/80 dark:border-slate-800/80 backdrop-blur-md shadow-sm">
                     <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
                       {[
+                        { id: 'buyer-profile', label: 'Buyer Profile & Delivery Hubs', icon: Building2 },
                         {
                           id: 'governance',
                           label: 'Policy Engine & Approvals',
@@ -611,6 +614,9 @@ const AppContent: React.FC = () => {
                   </div>
 
                   {/* Company & Policies Active Sub-Tab View */}
+                  {currentCompanyTab === 'buyer-profile' && (
+                    <BuyerProfileSettingsView />
+                  )}
                   {currentCompanyTab === 'governance' && (
                     <GovernanceView
                       policies={policies}

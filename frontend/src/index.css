@@ -6,22 +6,14 @@
   :root {
     color-scheme: light;
   }
-  :root.dark {
-    color-scheme: dark;
-  }
+
   body {
-    @apply bg-slate-50 text-slate-900 dark:bg-[#070b14] dark:text-slate-100 font-sans tracking-tight transition-colors duration-200;
+    background-color: #f8fafc;
+    color: #0f172a;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Google Sans", "Plus Jakarta Sans", "Inter", "Segoe UI", Tahoma, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     font-feature-settings: 'cv02' on, 'cv03' on, 'cv04' on, 'cv11' on;
-  }
-
-  .dark body {
-    background-color: #070b14;
-    background-image: 
-      radial-gradient(ellipse 90% 40% at 50% -10%, rgba(14, 165, 233, 0.07), transparent 70%),
-      radial-gradient(ellipse 70% 35% at 85% 95%, rgba(99, 102, 241, 0.05), transparent 60%);
-    background-attachment: fixed;
   }
 
   /* Tabular numbers for clean financial & metric tables */
@@ -30,21 +22,13 @@
   }
 }
 
-/* Enterprise Glassmorphic & Surface Elevations */
+/* Apple-Inspired Refined Light Enterprise Surfaces */
 .glass-panel {
-  background: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(226, 232, 240, 0.85);
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.03), 0 1px 2px -1px rgba(0, 0, 0, 0.03);
-}
-
-.dark .glass-panel {
-  background: rgba(13, 20, 36, 0.72);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.04), 0 4px 20px -2px rgba(0, 0, 0, 0.35);
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(226, 232, 240, 0.95);
+  box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.03), 0 1px 2px -1px rgba(15, 23, 42, 0.03);
 }
 
 .glass-panel-hover {
@@ -52,50 +36,35 @@
 }
 
 .glass-panel-hover:hover {
-  background: rgba(255, 255, 255, 0.98);
-  border-color: rgba(6, 182, 212, 0.4);
-  transform: translateY(-2px);
-  box-shadow: 0 12px 24px -10px rgba(6, 182, 212, 0.12), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-}
-
-.dark .glass-panel-hover:hover {
-  background: rgba(18, 28, 48, 0.85);
-  border-color: rgba(6, 182, 212, 0.35);
-  transform: translateY(-2px);
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.08), 0 14px 28px -10px rgba(6, 182, 212, 0.18), 0 6px 12px -2px rgba(0, 0, 0, 0.4);
+  background: #ffffff;
+  border-color: rgba(2, 132, 199, 0.35);
+  box-shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.06), 0 2px 4px -1px rgba(15, 23, 42, 0.03);
 }
 
 /* High-Precision Enterprise Card Utility */
 .enterprise-card {
-  @apply rounded-xl border transition-all duration-200;
-  border-color: rgba(226, 232, 240, 0.9);
+  border-radius: 1rem;
+  border: 1px solid rgba(226, 232, 240, 0.95);
   background: #ffffff;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.04);
-}
-
-.dark .enterprise-card {
-  border-color: rgba(255, 255, 255, 0.07);
-  background: #0d1424;
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.04), 0 4px 16px -2px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.03);
+  transition: all 0.2s ease-in-out;
 }
 
 .enterprise-card-interactive {
-  @apply enterprise-card cursor-pointer;
+  border-radius: 1rem;
+  border: 1px solid rgba(226, 232, 240, 0.95);
+  background: #ffffff;
+  box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.03);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  cursor: pointer;
 }
 
 .enterprise-card-interactive:hover {
-  @apply -translate-y-0.5;
-  border-color: rgba(6, 182, 212, 0.4);
-  box-shadow: 0 10px 24px -8px rgba(6, 182, 212, 0.15);
+  border-color: rgba(2, 132, 199, 0.3);
+  box-shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.06);
 }
 
-.dark .enterprise-card-interactive:hover {
-  background: #111a2e;
-  border-color: rgba(6, 182, 212, 0.35);
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.08), 0 12px 28px -8px rgba(6, 182, 212, 0.2);
-}
-
-/* Subtle Shimmer for High-Priority / AI Elements */
+/* Subtle Shimmer for AI Elements */
 @keyframes enterprise-shimmer {
   0% {
     background-position: -200% 0;
@@ -108,9 +77,9 @@
 .shimmer-ai {
   background: linear-gradient(
     90deg,
-    rgba(99, 102, 241, 0.05) 0%,
-    rgba(6, 182, 212, 0.15) 50%,
-    rgba(99, 102, 241, 0.05) 100%
+    rgba(241, 245, 249, 0.5) 0%,
+    rgba(224, 242, 254, 0.7) 50%,
+    rgba(241, 245, 249, 0.5) 100%
   );
   background-size: 200% 100%;
   animation: enterprise-shimmer 4s infinite linear;
@@ -131,15 +100,7 @@
   border-radius: 9999px;
 }
 
-.dark ::-webkit-scrollbar-thumb {
-  background: #223049;
-  border-radius: 9999px;
-}
-
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
 }
 
-.dark ::-webkit-scrollbar-thumb:hover {
-  background: #334668;
-}

@@ -1063,6 +1063,7 @@ export interface SourcingSupplierItem {
   exclusion_reasons: string[];
   risk_warnings: string[];
   is_shortlisted: boolean;
+  logistics_details?: LogisticsDetails;
 }
 
 export interface SourcingSearchResponse {
@@ -1173,7 +1174,7 @@ export interface SourcingProductDetailResponse {
     volume_tiers: Array<{ min_quantity: number; max_quantity: number | null; unit_price: number }>;
     specifications: Record<string, any>;
   };
-  logistics: {
+  logistics: LogisticsDetails & {
     destination_hub: string;
     distance_km: number;
     estimated_transit_days: number;
@@ -1737,6 +1738,110 @@ export interface AlertAiExplanationResponse {
   is_grounded: boolean;
   generated_at: string;
 }
+
+// ---------------- PHASE 6: INDIA LOCATION & BUYER PROFILE TYPES ----------------
+
+export interface LogisticsDetails {
+  origin_city: string;
+  origin_state: string;
+  origin_pin: string;
+  destination_hub: string;
+  destination_state: string;
+  destination_pin: string;
+  straight_line_km: number;
+  road_distance_km: number;
+  transport_mode: string;
+  production_prep_days: number;
+  dispatch_readiness_days: number;
+  transit_days: number;
+  receiving_buffer_days: number;
+  total_delivery_lead_time_days: number;
+  estimated_calendar_days: number;
+  route_description: string;
+  corridor_factor: number;
+  freight_subtotal_inr: number;
+  freight_gst_inr: number;
+  freight_total_inr: number;
+  data_provenance: string;
+  verification_status: string;
+}
+
+export interface RegisteredOfficeAddress {
+  address_line1: string;
+  address_line2?: string;
+  city: string;
+  state: string;
+  pin_code: string;
+  country: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  verification_status?: string;
+}
+
+export interface BuyerDeliveryDestination {
+  id: string;
+  name: string;
+  hub_type: string;
+  address_line1: string;
+  city: string;
+  state: string;
+  pin_code: string;
+  country: string;
+  latitude: number;
+  longitude: number;
+  is_default: boolean;
+  contact_person?: string;
+  contact_phone?: string;
+  contact_email?: string;
+  receiving_hours?: string;
+  business_days_only?: boolean;
+  transit_insurance_required?: boolean;
+  verification_status?: string;
+}
+
+export interface BuyerLogisticsPreferences {
+  default_freight_mode: string;
+  receiving_buffer_days: number;
+  business_days_only: boolean;
+  transit_insurance_required: boolean;
+  max_acceptable_lead_time_days: number;
+}
+
+export interface BuyerProfileResponse {
+  organization_id: string;
+  legal_name: string;
+  display_name: string;
+  cin: string;
+  gstin: string;
+  country: string;
+  registered_office: RegisteredOfficeAddress;
+  delivery_destinations: BuyerDeliveryDestination[];
+  logistics_preferences: BuyerLogisticsPreferences;
+  location_verification_status: string;
+  updated_at?: string;
+}
+
+export interface IndianState {
+  code: string;
+  name: string;
+  type: 'State' | 'Union Territory';
+  pin_prefixes: string[];
+}
+
+export interface LocationValidationResponse {
+  valid: boolean;
+  pin_code: string;
+  state: string;
+  city: string;
+  coordinates: {
+    lat: number;
+    lng: number;
+  };
+  provenance: string;
+  verification_status: string;
+  issues: string[];
+}
+
 
 
 

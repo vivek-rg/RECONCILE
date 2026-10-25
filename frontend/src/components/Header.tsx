@@ -1,8 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   RefreshCw,
-  Sun,
-  Moon,
   Sparkles,
   ChevronDown,
   Check,
@@ -11,7 +9,6 @@ import {
   Activity,
   Menu,
 } from 'lucide-react';
-import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 
 interface HeaderProps {
@@ -31,7 +28,6 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenBulkOps,
   onOpenMobileMenu,
 }) => {
-  const { theme, toggleTheme } = useTheme();
   const { user, switchAccount, isBuyer, loading } = useAuth();
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -125,19 +121,6 @@ export const Header: React.FC<HeaderProps> = ({
           <Activity className="w-3.5 h-3.5" />
           <span>Live Sync</span>
         </div>
-
-        {/* Light / Dark Mode Switcher */}
-        <button
-          onClick={toggleTheme}
-          title={`Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Mode`}
-          className="p-2 rounded-xl bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 transition-all shadow-sm cursor-pointer"
-        >
-          {theme === 'dark' ? (
-            <Sun className="w-4 h-4 text-amber-400" />
-          ) : (
-            <Moon className="w-4 h-4 text-indigo-600" />
-          )}
-        </button>
 
         {/* Refresh / State Sync */}
         <button
