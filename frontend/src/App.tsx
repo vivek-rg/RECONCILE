@@ -152,13 +152,38 @@ const AppContent: React.FC = () => {
   // Central Navigation Handler with sub-tab alignment
   const handleNavigate = (tab: TabType | string) => {
     const target = tab as TabType;
-    if (['components', 'rfqs', 'suppliers', 'scorecards'].includes(target)) {
+    if (target === 'purchase-orders') {
+      setCompanySubTab('contracts-orders');
+      setActiveTab('company-policies');
+      return;
+    }
+    if (target === 'suppliers') {
+      setSourcingSubTab('suppliers');
+      setActiveTab('sourcing');
+      return;
+    }
+    if (target === 'inventory-planning') {
+      setCompanySubTab('operations');
+      setActiveTab('company-policies');
+      return;
+    }
+    if (target === 'risk-disruptions') {
+      setReportsSubTab('risk-graph');
+      setActiveTab('reports');
+      return;
+    }
+    if (target === 'finance-reconciliation') {
+      setReportsSubTab('reconciliation');
+      setActiveTab('reports');
+      return;
+    }
+    if (['components', 'rfqs', 'scorecards'].includes(target)) {
       setSourcingSubTab(target as SourcingSubTab);
     } else if (['negotiations', 'agent-activity'].includes(target)) {
       setNegotiationSubTab(target as NegotiationSubTab);
-    } else if (['reports-hub', 'recommendations', 'simulator', 'risk-graph', 'decision-ledger', 'reconciliation'].includes(target)) {
+    } else if (['reports-hub', 'recommendations', 'simulator', 'decision-ledger'].includes(target)) {
       setReportsSubTab(target as ReportsSubTab);
-    } else if (['buyer-profile', 'governance', 'ai-governance', 'contracts-orders', 'operations', 'audit', 'data-quality', 'executions'].includes(target)) {
+    } else if (['buyer-profile', 'governance', 'ai-governance', 'audit', 'data-quality', 'executions'].includes(target)) {
       setCompanySubTab(target as CompanySubTab);
     }
     setActiveTab(target);
@@ -283,7 +308,7 @@ const AppContent: React.FC = () => {
   };
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-slate-50 dark:bg-[#070b14] text-slate-900 dark:text-slate-100 transition-colors duration-200">
+    <div className="flex h-screen w-screen overflow-hidden bg-slate-50 text-slate-900 transition-colors duration-200">
       {/* Persistent Left Sidebar */}
       <Sidebar
         activeTab={activeTab}
@@ -300,38 +325,28 @@ const AppContent: React.FC = () => {
         <Header
           onRefresh={loadAllData}
           isRefreshing={isRefreshing}
-          onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
-          onOpenCopilot={() => setIsCopilotOpen(true)}
-          onOpenBulkOps={() => setIsBulkOpsOpen(true)}
           onOpenMobileMenu={() => setIsMobileOpen(true)}
         />
 
-        {/* Enterprise View Breadcrumb & Context Header */}
-        <div className="px-6 py-2.5 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/60 dark:bg-[#0b1120]/60 backdrop-blur-md flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0">
-          <div>
-            <div className="flex items-center gap-2 text-[11px] font-mono text-slate-400 dark:text-slate-500">
-              <span className="font-semibold text-slate-600 dark:text-slate-300">RECONCILE</span>
-              <span>/</span>
-              <span>{currentMeta.category}</span>
-              <span>/</span>
-              <span className="text-cyan-600 dark:text-cyan-400 font-bold">{currentMeta.title}</span>
-            </div>
-            <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 hidden sm:block font-medium">
-              {currentMeta.subtitle}
+        {/* Clean Breadcrumb (Hidden on Dashboard to match reference) */}
+        {activeWorkspace !== 'dashboard' && (
+          <div className="px-8 py-2.5 border-b border-slate-100 bg-white/70 backdrop-blur-md flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0">
+            <div>
+              <div className="flex items-center gap-2 text-[11px] font-mono text-slate-400">
+                <span className="font-semibold text-slate-600">RECONCILE</span>
+                <span>/</span>
+                <span>{currentMeta.category}</span>
+                <span>/</span>
+                <span className="text-blue-600 font-bold">{currentMeta.title}</span>
+              </div>
+              <div className="text-xs text-slate-500 mt-0.5 hidden sm:block font-medium">
+                {currentMeta.subtitle}
+              </div>
             </div>
           </div>
-          <div className="flex items-center gap-2.5 text-[10px] font-mono text-slate-500 dark:text-slate-400 shrink-0">
-            <span className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold border border-emerald-500/20">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              Cluster HA: 99.99%
-            </span>
-            <span className="hidden md:inline px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-              p99 14ms
-            </span>
-          </div>
-        </div>
+        )}
 
-        <main className="flex-1 overflow-y-auto p-6 max-w-7xl w-full mx-auto">
+        <main className="flex-1 overflow-y-auto p-6 sm:p-8 max-w-[1680px] w-full mx-auto">
           {/* =========================================================================
               SELLER WORKSPACE (Tenant Isolation)
               ========================================================================= */}

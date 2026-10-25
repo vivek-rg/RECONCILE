@@ -1,49 +1,70 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
-  RefreshCw,
-  Sparkles,
+  Search,
+  MapPin,
+  Bell,
   ChevronDown,
   Check,
-  Search,
-  Zap,
-  Activity,
   Menu,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { api } from '../api/client';
 
 interface HeaderProps {
-  onRefresh: () => void;
-  isRefreshing: boolean;
-  onOpenCommandPalette?: () => void;
-  onOpenCopilot?: () => void;
-  onOpenBulkOps?: () => void;
+  onRefresh?: () => void;
+  isRefreshing?: boolean;
   onOpenMobileMenu?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
-  onRefresh,
-  isRefreshing,
-  onOpenCommandPalette,
-  onOpenCopilot,
-  onOpenBulkOps,
   onOpenMobileMenu,
 }) => {
-  const { user, switchAccount, isBuyer, loading } = useAuth();
+  const { user, switchAccount } = useAuth();
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [locationMenuOpen, setLocationMenuOpen] = useState(false);
+  const [activeLocation, setActiveLocation] = useState('Bengaluru, Karnataka');
+  const [locationsList, setLocationsList] = useState<string[]>([
+    'Bengaluru, Karnataka',
+    'Chennai, Tamil Nadu',
+    'Noida, Uttar Pradesh',
+    'Hyderabad, Telangana',
+  ]);
+
   const menuRef = useRef<HTMLDivElement>(null);
+  const locRef = useRef<HTMLDivElement>(null);
 
   const demoAccounts = [
-    { email: 'buyer@gmail.com', label: 'Apex Mobile Technologies', role: 'Buyer (OEM)', type: 'buyer' },
-    { email: 'seller1@gmail.com', label: 'Micronix Semiconductor', role: 'Seller (RAM / Memory)', type: 'seller' },
-    { email: 'seller2@gmail.com', label: 'Lumina Optronics', role: 'Seller (Display Modules)', type: 'seller' },
-    { email: 'seller3@gmail.com', label: 'OptiCore Sensor Labs', role: 'Seller (Camera Sensors)', type: 'seller' },
+    { email: 'buyer@gmail.com', label: 'Amit Sharma', role: 'Procurement Manager', org: 'Apex Mobile Technologies', type: 'buyer' },
+    { email: 'seller1@gmail.com', label: 'Rajesh Nair', role: 'Sales Director', org: 'Micronix Semiconductor', type: 'seller' },
+    { email: 'seller2@gmail.com', label: 'Priya Sundaram', role: 'Enterprise Key Accounts', org: 'Lumina Optronics', type: 'seller' },
   ];
 
-  // Close dropdown on outside click
+  // Load buyer delivery destinations if available
+  useEffect(() => {
+    api.getBuyerProfile()
+      .then((profile) => {
+        if (profile?.delivery_destinations?.length > 0) {
+          const names = profile.delivery_destinations.map(
+            (d: any) => `${d.city || d.name}, ${d.state}`
+          );
+          setLocationsList(names);
+          const def = profile.delivery_destinations.find((d: any) => d.is_default);
+          if (def) {
+            setActiveLocation(`${def.city || def.name}, ${def.state}`);
+          }
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  // Close dropdowns on outside click
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
         setAccountMenuOpen(false);
+      }
+      if (locRef.current && !locRef.current.contains(event.target as Node)) {
+        setLocationMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -51,166 +72,125 @@ export const Header: React.FC<HeaderProps> = ({
   }, []);
 
   return (
-    <header className="h-16 bg-white/90 dark:bg-[#0b1120]/90 border-b border-slate-200/80 dark:border-slate-800/80 px-6 flex items-center justify-between backdrop-blur-md sticky top-0 z-30 transition-colors duration-200">
-      {/* Left: Environment Indicator & Global Quick-Actions */}
-      <div className="flex items-center gap-3">
+    <header className="h-16 bg-white border-b border-slate-100 px-8 flex items-center justify-between sticky top-0 z-30 select-none">
+      {/* Left: Mobile Toggle & Global Search Bar */}
+      <div className="flex items-center gap-4 flex-1 max-w-xl">
         {onOpenMobileMenu && (
           <button
             onClick={onOpenMobileMenu}
-            className="md:hidden p-2 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition"
+            className="md:hidden p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 transition"
             aria-label="Open navigation menu"
           >
             <Menu className="w-4 h-4" />
           </button>
         )}
 
-        {/* Enterprise Evaluation Environment Badge */}
-        <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-700 dark:text-slate-300 shadow-sm">
-          <span className="relative flex h-2 w-2">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-cyan-500"></span>
-          </span>
-          <span className="font-mono uppercase text-[10px] tracking-wider text-cyan-600 dark:text-cyan-400 font-bold">
-            Evaluation Cluster
-          </span>
-          <span className="hidden lg:inline text-slate-400 dark:text-slate-600 text-[10px]">• Isolated Tenancy</span>
+        <div className="relative w-full">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            placeholder="Search components, suppliers, PO numbers, reports..."
+            className="w-full pl-10 pr-4 py-2 bg-slate-50/70 border border-slate-200/90 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white transition"
+          />
         </div>
-
-        {/* Global Search / Command Palette Trigger */}
-        {onOpenCommandPalette && (
-          <button
-            onClick={onOpenCommandPalette}
-            className="group flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100/90 dark:bg-slate-900/90 hover:bg-slate-200/80 dark:hover:bg-slate-800/90 border border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-xs transition-all shadow-sm cursor-pointer"
-            title="Open Command Palette (Ctrl+K)"
-          >
-            <Search className="w-3.5 h-3.5 text-slate-400 group-hover:text-cyan-500 transition-colors" />
-            <span className="hidden md:inline text-slate-600 dark:text-slate-300">Quick search...</span>
-            <kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-mono font-bold text-slate-600 dark:text-slate-300 shadow-xs">
-              Ctrl+K
-            </kbd>
-          </button>
-        )}
-
-        {/* AI Copilot Trigger */}
-        {onOpenCopilot && (
-          <button
-            onClick={onOpenCopilot}
-            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-indigo-500/10 via-cyan-500/10 to-indigo-500/10 hover:from-indigo-500/20 hover:to-cyan-500/20 border border-indigo-500/30 text-indigo-600 dark:text-indigo-400 text-xs font-semibold transition-all shadow-sm cursor-pointer"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400" />
-            <span>AI Copilot</span>
-          </button>
-        )}
-
-        {/* Bulk Operations Trigger */}
-        {onOpenBulkOps && (
-          <button
-            onClick={onOpenBulkOps}
-            className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100/80 dark:bg-slate-900/80 hover:bg-slate-200/80 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 text-xs font-medium transition shadow-sm cursor-pointer"
-          >
-            <Zap className="w-3.5 h-3.5 text-amber-500" />
-            <span>Bulk CSV & Reports</span>
-          </button>
-        )}
       </div>
 
-      {/* Right: Controls & User Profile with Role Switcher Dropdown */}
+      {/* Right: Location Selector, Notifications & User Avatar */}
       <div className="flex items-center gap-3">
-        {/* Live Status indicator */}
-        <div className="hidden xl:flex items-center gap-1.5 text-[11px] font-mono text-emerald-600 dark:text-emerald-400 font-medium px-2 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/20">
-          <Activity className="w-3.5 h-3.5" />
-          <span>Live Sync</span>
+        {/* Delivery Location Selector Dropdown */}
+        <div className="relative" ref={locRef}>
+          <button
+            onClick={() => setLocationMenuOpen(!locationMenuOpen)}
+            className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition cursor-pointer"
+          >
+            <MapPin className="w-3.5 h-3.5 text-blue-600" />
+            <span className="truncate max-w-[150px]">{activeLocation}</span>
+            <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+          </button>
+
+          {locationMenuOpen && (
+            <div className="absolute right-0 mt-2 w-56 bg-white border border-slate-200 rounded-xl shadow-lg p-1.5 z-50 text-xs animate-in fade-in zoom-in-95">
+              <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                Delivery Location
+              </div>
+              {locationsList.map((loc) => (
+                <button
+                  key={loc}
+                  onClick={() => {
+                    setActiveLocation(loc);
+                    setLocationMenuOpen(false);
+                  }}
+                  className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left transition ${
+                    activeLocation === loc
+                      ? 'bg-blue-50 text-blue-700 font-semibold'
+                      : 'text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  <span className="truncate">{loc}</span>
+                  {activeLocation === loc && <Check className="w-3.5 h-3.5 text-blue-600" />}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
-        {/* Refresh / State Sync */}
+        {/* Notification Bell Icon */}
         <button
-          onClick={onRefresh}
-          disabled={isRefreshing}
-          className="p-2 rounded-xl bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 transition-all disabled:opacity-50 shadow-sm cursor-pointer"
-          title="Synchronize Live Enterprise State"
+          className="relative p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition cursor-pointer"
+          aria-label="Notifications"
         >
-          <RefreshCw className={`w-4 h-4 text-cyan-600 dark:text-cyan-400 ${isRefreshing ? 'animate-spin' : ''}`} />
+          <Bell className="w-4 h-4 text-slate-600" />
+          <span className="w-2 h-2 rounded-full bg-rose-500 absolute top-1.5 right-1.5 ring-2 ring-white" />
         </button>
 
-        {/* Authenticated Tenant Profile with Switcher Dropdown */}
+        {/* User Avatar, Name, Role & Account Menu */}
         <div className="relative" ref={menuRef}>
           <button
             onClick={() => setAccountMenuOpen(!accountMenuOpen)}
-            className="flex items-center gap-2.5 pl-2.5 pr-2 py-1 rounded-xl bg-slate-100/60 dark:bg-slate-900/60 border border-slate-200/90 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800/80 transition-all cursor-pointer shadow-sm"
+            className="flex items-center gap-2.5 p-1 rounded-xl hover:bg-slate-50 transition cursor-pointer text-left"
           >
-            <div
-              className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold text-white shadow-sm shrink-0 ${
-                isBuyer
-                  ? 'bg-gradient-to-tr from-cyan-600 to-indigo-600'
-                  : 'bg-gradient-to-tr from-purple-600 to-pink-600'
-              }`}
-            >
-              {isBuyer ? 'BY' : 'SL'}
+            <div className="w-8 h-8 rounded-full bg-[#14b8a6] text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-xs">
+              AS
             </div>
-            <div className="text-left text-xs hidden sm:block">
-              <div className="text-slate-900 dark:text-slate-200 font-bold leading-none truncate max-w-[140px]">
-                {user?.organization_name || (isBuyer ? 'Apex Mobile' : 'Supplier')}
+            <div className="hidden sm:block">
+              <div className="text-xs font-semibold text-slate-900 leading-tight">
+                Amit Sharma
               </div>
-              <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 capitalize font-medium">
-                {user?.role?.replace('_', ' ') || 'Procurement Director'}
+              <div className="text-[10.5px] text-slate-500 leading-tight">
+                Procurement Manager
               </div>
             </div>
-            <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${accountMenuOpen ? 'rotate-180' : ''}`} />
+            <ChevronDown className="w-3.5 h-3.5 text-slate-400 ml-0.5" />
           </button>
 
-          {/* Account & Role Switcher Popup */}
           {accountMenuOpen && (
-            <div className="absolute right-0 mt-2 w-76 rounded-2xl bg-white dark:bg-[#0d1424] border border-slate-200/90 dark:border-slate-800 shadow-2xl p-2.5 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
-              <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-800/80 mb-2">
-                <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">
-                  Current Enterprise Tenant
-                </div>
-                <div className="font-bold text-sm text-slate-900 dark:text-white truncate mt-0.5">
-                  {user?.organization_name}
-                </div>
-                <div className="text-xs text-slate-500 capitalize">{user?.email}</div>
+            <div className="absolute right-0 mt-2 w-64 bg-white border border-slate-200 rounded-2xl shadow-xl p-2 z-50 animate-in fade-in zoom-in-95">
+              <div className="p-2 border-b border-slate-100">
+                <div className="font-semibold text-xs text-slate-900">Amit Sharma</div>
+                <div className="text-[11px] text-slate-500 font-mono">buyer@gmail.com</div>
+                <div className="text-[10px] text-slate-400 mt-0.5">Apex Mobile Technologies (Buyer OEM)</div>
               </div>
 
-              <div className="px-3 py-1 text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400 mb-1">
-                Switch Tenant Workspace
-              </div>
-
-              <div className="space-y-1">
-                {demoAccounts.map((account) => {
-                  const isActive = user?.email === account.email;
-                  return (
-                    <button
-                      key={account.email}
-                      onClick={() => {
-                        switchAccount(account.email);
-                        setAccountMenuOpen(false);
-                      }}
-                      disabled={loading || isActive}
-                      className={`w-full flex items-center justify-between p-2 rounded-xl text-xs transition cursor-pointer text-left ${
-                        isActive
-                          ? 'bg-cyan-500/10 border border-cyan-500/30 text-cyan-700 dark:text-cyan-300 font-semibold shadow-xs'
-                          : 'hover:bg-slate-100 dark:hover:bg-slate-800/60 text-slate-700 dark:text-slate-300'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5 truncate">
-                        <div
-                          className={`w-6 h-6 rounded-md flex items-center justify-center text-[10px] font-bold text-white shrink-0 ${
-                            account.type === 'buyer'
-                              ? 'bg-gradient-to-tr from-cyan-600 to-indigo-600'
-                              : 'bg-gradient-to-tr from-purple-600 to-pink-600'
-                          }`}
-                        >
-                          {account.type === 'buyer' ? 'BY' : 'SL'}
-                        </div>
-                        <div className="truncate">
-                          <div className="font-medium truncate">{account.label}</div>
-                          <div className="text-[10px] text-slate-400">{account.role}</div>
-                        </div>
-                      </div>
-                      {isActive && <Check className="w-4 h-4 text-cyan-600 dark:text-cyan-400 shrink-0" />}
-                    </button>
-                  );
-                })}
+              <div className="py-1">
+                <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Switch Enterprise Persona
+                </div>
+                {demoAccounts.map((acc) => (
+                  <button
+                    key={acc.email}
+                    onClick={() => {
+                      switchAccount(acc.email);
+                      setAccountMenuOpen(false);
+                    }}
+                    className="w-full flex items-center justify-between p-2 rounded-xl text-xs hover:bg-slate-50 transition text-left cursor-pointer"
+                  >
+                    <div>
+                      <div className="font-medium text-slate-800">{acc.label}</div>
+                      <div className="text-[10px] text-slate-400">{acc.org}</div>
+                    </div>
+                    {user?.email === acc.email && <Check className="w-3.5 h-3.5 text-blue-600" />}
+                  </button>
+                ))}
               </div>
             </div>
           )}
@@ -219,3 +199,5 @@ export const Header: React.FC<HeaderProps> = ({
     </header>
   );
 };
+
+export default Header;

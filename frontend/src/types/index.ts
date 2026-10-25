@@ -916,19 +916,28 @@ export interface DigitalTwinSimulationResponse {
 export interface DashboardKPIs {
   total_spend: number;
   total_spend_available: boolean;
+  total_spend_formatted?: string;
+  spend_trend_pct?: number;
+  spend_trend_period?: string;
   active_purchase_orders: number;
   network_risk_score: number | null;
   network_risk_available: boolean;
   supplier_count: number;
   suppliers_at_risk: number;
+  suppliers_at_risk_new?: number;
+  suppliers_at_risk_subtext?: string;
   otif_percent: number | null;
   otif_available: boolean;
   otif_record_count: number;
   pending_approvals: number;
   active_rfqs: number;
+  rfqs_in_negotiation?: number;
   active_sourcing_requests: number;
   active_negotiations: number;
   potential_cost_savings: number;
+  cost_savings_formatted?: string;
+  savings_trend_pct?: number;
+  savings_trend_period?: string;
   delayed_shipments: number;
   max_supplier_concentration_pct: number | null;
   concentration_available: boolean;
@@ -940,6 +949,49 @@ export interface SpendByCategoryItem {
   amount: number;
   percentage: number;
   po_count: number;
+  formatted?: string;
+  color?: string;
+}
+
+export interface TopSupplierDisplayItem {
+  rank: number;
+  name: string;
+  location: string;
+  score: number;
+  unit_price: number;
+  transit_days: number;
+  stock_status: string;
+  rating: number;
+  avatar_letter: string;
+  avatar_bg?: string;
+}
+
+export interface SupplierNetworkStats {
+  supplier_partners: number;
+  states_count: number;
+  states_supported: number;
+  avg_transit_days: number;
+  cities_count: number;
+  markers: Array<{ city: string; state: string; lat: number; lng: number; count: number }>;
+}
+
+export interface RecentProcurementActivityItem {
+  po_number: string;
+  component: string;
+  supplier: string;
+  quantity: number;
+  value_inr: number;
+  status: string;
+  expected_delivery: string;
+}
+
+export interface ActiveDisruptionAlertItem {
+  id: string;
+  severity: 'Critical' | 'High' | 'Medium' | string;
+  title: string;
+  subtitle: string;
+  time_ago: string;
+  data_provenance?: string;
 }
 
 export interface SourcingPipelineItem {
@@ -1003,6 +1055,10 @@ export interface EnterpriseDashboardResponse {
   supplier_intelligence: SupplierIntelligenceItem[];
   disruption_alerts: DisruptionAlertItem[];
   recommended_actions: RecommendedActionItem[];
+  top_suppliers_display?: TopSupplierDisplayItem[];
+  supplier_network_stats?: SupplierNetworkStats;
+  recent_procurement_activity?: RecentProcurementActivityItem[];
+  active_disruptions_alerts?: ActiveDisruptionAlertItem[];
 }
 
 // ---------------- SOURCING INTELLIGENCE WORKSPACE TYPES ----------------
