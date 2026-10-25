@@ -446,7 +446,7 @@ export const api = {
     }),
   acceptNegotiationDeal: (
     negotiationId: string,
-    payload: { agreed_price?: number; quantity?: number; delivery_days?: number; payment_terms?: string }
+    payload: { agreed_price?: number; quantity?: number; delivery_days?: number; payment_terms?: string; approval_notes?: string }
   ) =>
     fetchJson<{
       negotiation_id: string;
@@ -476,6 +476,44 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(data),
     }),
+
+  // Phase 7: AI Negotiation Command Center API methods
+  getComponentPortfolio: () =>
+    fetchJson<{ status: string; portfolio: import('../types').ComponentPortfolioItem[]; total_components: number }>('/negotiation/component-portfolio'),
+
+  getComponentSupplierPortfolio: (componentId: string, destinationHub?: string) =>
+    fetchJson<import('../types').ComponentSupplierPortfolioResponse>(
+      `/negotiation/components/${componentId}/supplier-portfolio${destinationHub ? `?destination_hub=${encodeURIComponent(destinationHub)}` : ''}`
+    ),
+
+  stepCampaignSimulation: (campaignId: string) =>
+    fetchJson<{
+      status: string;
+      campaign_id: string;
+      campaign_status: string;
+      round_advanced: boolean;
+      sessions_updated: number;
+      details: any[];
+    }>(`/negotiation/campaigns/${campaignId}/step-simulation`, { method: 'POST' }),
+
+  pauseNegotiationCampaign: (campaignId: string, reason?: string) =>
+    fetchJson<{ campaign_id: string; status: string; message: string }>(
+      `/negotiation/campaigns/${campaignId}/pause`,
+      { method: 'POST', body: JSON.stringify({ reason }) }
+    ),
+
+  resumeNegotiationCampaign: (campaignId: string, reason?: string) =>
+    fetchJson<{ campaign_id: string; status: string; message: string }>(
+      `/negotiation/campaigns/${campaignId}/resume`,
+      { method: 'POST', body: JSON.stringify({ reason }) }
+    ),
+
+  cancelNegotiationCampaign: (campaignId: string, reason?: string) =>
+    fetchJson<{ campaign_id: string; status: string; message: string }>(
+      `/negotiation/campaigns/${campaignId}/cancel`,
+      { method: 'POST', body: JSON.stringify({ reason }) }
+    ),
+
 
   // Phase 3: Intelligence Reports & Decision Analytics
   getReportsOverview: () =>

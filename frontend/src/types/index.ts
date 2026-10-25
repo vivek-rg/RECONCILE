@@ -1898,6 +1898,108 @@ export interface LocationValidationResponse {
   issues: string[];
 }
 
+// ==========================================
+// Phase 7: AI Negotiation Command Center
+// ==========================================
+
+export interface ComponentPortfolioItem {
+  id: string;
+  component_id: string;
+  name: string;
+  sku: string;
+  category: string;
+  specification: string;
+  specifications_json?: Record<string, any>;
+  required_quantity: number;
+  target_unit_price: number;
+  contracted_unit_price: number;
+  baseline_unit_price: number;
+  primary_supplier: {
+    id: string;
+    name: string;
+    city: string;
+    tier: string;
+    offered_price: number;
+    reliability_score: number;
+  } | null;
+  secondary_supplier_count: number;
+  tertiary_supplier_count: number;
+  total_supplier_count: number;
+  campaign_id: string | null;
+  campaign_status: string;
+  campaign_name: string | null;
+  last_activity: string | null;
+}
+
+export interface SupplierPortfolioItem {
+  supplier_id: string;
+  name: string;
+  tier: 'Primary' | 'Secondary' | 'Tertiary';
+  tier_badge: string;
+  raw_tier: string;
+  is_preferred: boolean;
+  location: string;
+  city: string;
+  state: string;
+  country: string;
+  lat: number;
+  lng: number;
+  unit_price: number;
+  currency: string;
+  contracted_baseline_price: number;
+  moq: number;
+  stock_on_hand: number;
+  monthly_capacity: number;
+  capacity_freshness: string;
+  dispatch_readiness: string;
+  lead_time_days: number;
+  transit_days: number;
+  total_lead_time_days: number;
+  landed_cost_unit: number;
+  total_landed_cost: number;
+  landed_breakdown?: Record<string, any>;
+  quality_rating: number;
+  reliability_score: number;
+  otif_rate_percent: number;
+  defect_rate_ppm: number;
+  certifications: string[];
+  payment_terms: string;
+  warranty_months: number;
+  delivery_terms: string;
+  quote_validity_days: number;
+  risk_score: number;
+  financial_stability_score: number;
+  data_provenance: string;
+  is_simulated: boolean;
+  agent_status: string;
+}
+
+export interface ComponentSupplierPortfolioResponse {
+  status: string;
+  component: {
+    id: string;
+    name: string;
+    category: string;
+    target_unit_price: number;
+    max_acceptable_price: number;
+    monthly_demand: number;
+    specifications: Record<string, any>;
+  };
+  suppliers: SupplierPortfolioItem[];
+  tiers: {
+    primary: SupplierPortfolioItem[];
+    secondary: SupplierPortfolioItem[];
+    tertiary: SupplierPortfolioItem[];
+  };
+  counts: {
+    total: number;
+    primary: number;
+    secondary: number;
+    tertiary: number;
+  };
+}
+
+
 
 
 
