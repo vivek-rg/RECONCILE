@@ -1,5 +1,6 @@
 """FastAPI routes for Executive Dashboard metrics and KPI aggregation."""
 
+from typing import Dict, List, Optional, Any
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
@@ -102,9 +103,10 @@ def get_enterprise_kpis(
     # 1. Total Spend & Spend by Component Category
     total_spend = 0.0
     active_pos_count = 0
-    cat_spend: dict = {}
-    supplier_spend: dict = {}
+    cat_spend: Dict[str, float] = {}
+    supplier_spend: Dict[str, float] = {}
     top_supplier_name = "N/A"
+    pos: List[EnterprisePurchaseOrder] = []
 
     if buyer_org_id:
         pos = db.query(EnterprisePurchaseOrder).filter(
@@ -122,7 +124,7 @@ def get_enterprise_kpis(
             supplier_spend[sid] = supplier_spend.get(sid, 0.0) + po.total_amount
 
         if supplier_spend:
-            top_sid = max(supplier_spend, key=supplier_spend.get)
+            top_sid = max(supplier_spend, key=lambda s: supplier_spend[s])
             top_supp = all_suppliers.get(top_sid)
             if top_supp:
                 top_supplier_name = top_supp.name
@@ -146,7 +148,7 @@ def get_enterprise_kpis(
             "category": cat,
             "amount": amt,
             "percentage": round(amt / total_spend * 100, 1) if total_spend > 0 else 0.0,
-            "po_count": sum(1 for po in (pos if buyer_org_id else []) if (all_components.get(str(po.component_id)) and all_components.get(str(po.component_id)).category == cat)),
+            "po_count": sum(1 for po in pos if getattr(all_components.get(str(po.component_id)), "category", None) == cat),
             "formatted": f"₹{amt / 10000000:.2f} Cr" if amt >= 10000000 else f"₹{amt / 100000:.2f} L",
             "color": category_colors.get(cat, "#3b82f6"),
         }

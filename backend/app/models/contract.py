@@ -1,9 +1,12 @@
 from enum import Enum
 from datetime import date
-from typing import Optional
+from typing import Optional, TYPE_CHECKING
 from sqlalchemy import String, Float, Date, Enum as SQLEnum, ForeignKey, Text, Boolean
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.models.base import Base, TimestampMixin
+
+if TYPE_CHECKING:
+    from app.models.supplier import Supplier
 
 
 class ContractStatus(str, Enum):

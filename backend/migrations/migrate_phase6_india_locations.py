@@ -9,14 +9,24 @@ Phase 6 India-Only Procurement Migration:
 """
 
 import uuid
-from typing import Dict, Any, List
+from typing import Dict, Any, List, TypedDict
 from sqlalchemy import text
 from app.db.session import SessionLocal, sync_engine
 from app.models.enterprise import Organization, SupplierProfile, Component, SupplierCatalogItem
 
 
+class SupplierHub(TypedDict):
+    city: str
+    state: str
+    pin_code: str
+    lat: float
+    lng: float
+    address: str
+    location: str
+
+
 # Curated Indian hardware manufacturing hubs for supplier assignment
-INDIAN_SUPPLIER_HUBS = [
+INDIAN_SUPPLIER_HUBS: List[SupplierHub] = [
     # Tamil Nadu (Sriperumbudur / Chennai / Hosur)
     {
         "city": "Sriperumbudur",
@@ -300,9 +310,9 @@ def run_migration():
         s.lng = hub["lng"]
         s.location = hub["location"]
         s.data_provenance = "synthetic_demo"
-        s.provenance_source = "synthetic_indian_manufacturing_cluster"
 
         audit_data = s.audit_evidence_json or {}
+        audit_data["provenance_source"] = "synthetic_indian_manufacturing_cluster"
         audit_data["dispatch_location"] = {
             "state": hub["state"],
             "city": hub["city"],

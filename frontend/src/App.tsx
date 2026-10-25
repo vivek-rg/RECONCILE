@@ -4,9 +4,7 @@ import { Header } from './components/Header';
 import { DashboardView } from './views/DashboardView';
 import { SimulatorView } from './views/SimulatorView';
 import { RecommendationsView } from './views/RecommendationsView';
-import { GovernanceView } from './views/GovernanceView';
 import { ExecutionsView } from './views/ExecutionsView';
-import { AuditView } from './views/AuditView';
 import { SuppliersView } from './views/SuppliersView';
 import { ComponentIntelligenceView } from './views/ComponentIntelligenceView';
 import { RfqQuotesView } from './views/RfqQuotesView';
@@ -18,11 +16,10 @@ import { ContractsOrdersView } from './views/ContractsOrdersView';
 import { DecisionLedgerView } from './views/DecisionLedgerView';
 import { RiskGraphView } from './views/RiskGraphView';
 import { OperationsCenterView } from './views/OperationsCenterView';
-import { AiGovernanceView } from './views/AiGovernanceView';
 import { FinancialReconciliationView } from './views/FinancialReconciliationView';
 import { DataQualityView } from './views/DataQualityView';
 import { IntelligenceReportsView } from './views/IntelligenceReportsView';
-import { BuyerProfileSettingsView } from './views/BuyerProfileSettingsView';
+import { CompanyControlCenterView } from './views/CompanyControlCenterView';
 import { CommandPalette } from './components/CommandPalette';
 import { AiCopilotModal } from './components/AiCopilotModal';
 import { BulkOperationsModal } from './components/BulkOperationsModal';
@@ -34,7 +31,6 @@ import {
   Recommendation,
   Supplier,
   RiskEvent,
-  Policy,
   OutcomeAnalytics,
 } from './types';
 import {
@@ -59,7 +55,7 @@ import {
 type SourcingSubTab = 'components' | 'rfqs' | 'suppliers' | 'scorecards';
 type NegotiationSubTab = 'negotiations' | 'agent-activity';
 type ReportsSubTab = 'reports-hub' | 'recommendations' | 'simulator' | 'risk-graph' | 'decision-ledger' | 'reconciliation';
-type CompanySubTab = 'buyer-profile' | 'governance' | 'ai-governance' | 'contracts-orders' | 'operations' | 'audit' | 'data-quality' | 'executions';
+type CompanySubTab = 'control-center' | 'buyer-profile' | 'governance' | 'ai-governance' | 'contracts-orders' | 'operations' | 'audit' | 'data-quality' | 'executions';
 
 const AppContent: React.FC = () => {
   const { user, isSeller } = useAuth();
@@ -71,7 +67,7 @@ const AppContent: React.FC = () => {
   const [sourcingSubTab, setSourcingSubTab] = useState<SourcingSubTab>('components');
   const [negotiationSubTab, setNegotiationSubTab] = useState<NegotiationSubTab>('negotiations');
   const [reportsSubTab, setReportsSubTab] = useState<ReportsSubTab>('reports-hub');
-  const [companySubTab, setCompanySubTab] = useState<CompanySubTab>('governance');
+  const [companySubTab, setCompanySubTab] = useState<CompanySubTab>('control-center');
 
   // Workflow Routing State
   const [activeRfqId] = useState<string | null>(null);
@@ -81,7 +77,6 @@ const AppContent: React.FC = () => {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
   const [risks, setRisks] = useState<RiskEvent[]>([]);
-  const [policies, setPolicies] = useState<Policy[]>([]);
   const [analytics, setAnalytics] = useState<OutcomeAnalytics | null>(null);
   const [selectedRec, setSelectedRec] = useState<Recommendation | null>(null);
 
@@ -119,20 +114,17 @@ const AppContent: React.FC = () => {
         suppliersData,
         recommendationsData,
         risksData,
-        policiesData,
         analyticsData,
       ] = await Promise.all([
         api.getSuppliers(),
         api.getRecommendations(),
         api.getRisks(),
-        api.getPolicies(),
         api.getOutcomesAnalytics(),
       ]);
 
       setSuppliers(suppliersData);
       setRecommendations(recommendationsData);
       setRisks(risksData);
-      setPolicies(policiesData);
       setAnalytics(analyticsData);
 
       if (recommendationsData.length > 0 && !selectedRec) {
@@ -183,8 +175,11 @@ const AppContent: React.FC = () => {
       setNegotiationSubTab(target as NegotiationSubTab);
     } else if (['reports-hub', 'recommendations', 'simulator', 'decision-ledger'].includes(target)) {
       setReportsSubTab(target as ReportsSubTab);
-    } else if (['buyer-profile', 'governance', 'ai-governance', 'audit', 'data-quality', 'executions'].includes(target)) {
+    } else if (['control-center', 'buyer-profile', 'governance', 'ai-governance', 'audit', 'data-quality', 'executions', 'contracts-orders', 'operations'].includes(target)) {
       setCompanySubTab(target as CompanySubTab);
+    }
+    if (target === 'company-policies') {
+      setCompanySubTab('control-center');
     }
     setActiveTab(target);
   };
@@ -232,7 +227,7 @@ const AppContent: React.FC = () => {
     if (activeTab === 'sourcing' || ['components', 'rfqs', 'suppliers', 'scorecards'].includes(activeTab)) return 'sourcing';
     if (activeTab === 'negotiation' || ['negotiations', 'agent-activity'].includes(activeTab)) return 'negotiation';
     if (activeTab === 'reports' || ['reports-hub', 'recommendations', 'simulator', 'risk-graph', 'decision-ledger', 'reconciliation'].includes(activeTab)) return 'reports';
-    if (activeTab === 'company-policies' || ['governance', 'ai-governance', 'contracts-orders', 'operations', 'audit', 'data-quality', 'executions'].includes(activeTab)) return 'company-policies';
+    if (activeTab === 'company-policies' || ['control-center', 'buyer-profile', 'governance', 'ai-governance', 'contracts-orders', 'operations', 'audit', 'data-quality', 'executions'].includes(activeTab)) return 'company-policies';
     return 'dashboard';
   })();
 
@@ -249,7 +244,7 @@ const AppContent: React.FC = () => {
     ? (activeTab as ReportsSubTab)
     : reportsSubTab;
 
-  const currentCompanyTab: CompanySubTab = ['buyer-profile', 'governance', 'ai-governance', 'contracts-orders', 'operations', 'audit', 'data-quality', 'executions'].includes(activeTab)
+  const currentCompanyTab: CompanySubTab = ['control-center', 'buyer-profile', 'governance', 'ai-governance', 'contracts-orders', 'operations', 'audit', 'data-quality', 'executions'].includes(activeTab)
     ? (activeTab as CompanySubTab)
     : companySubTab;
 
@@ -260,7 +255,8 @@ const AppContent: React.FC = () => {
     'sourcing': { category: 'Component Sourcing', title: 'Smartphone Hardware BOM & Directory', subtitle: 'SKU bills of materials, RFQ matrix, supplier directory & MCDA scorecards' },
     'negotiation': { category: 'AI Negotiation', title: 'Autonomous Negotiation Center', subtitle: 'Autonomous buyer-supplier negotiation sessions, price concessions & multi-turn transcripts' },
     'reports': { category: 'Intelligence Reports', title: 'Sourcing Recommendations & Disruption Simulator', subtitle: 'MILP solver recommendations, Monte Carlo simulations, risk graph & 4-way reconciliation' },
-    'company-policies': { category: 'Company & Policies', title: 'Policy Engine & AI Fleet Governance', subtitle: 'Procurement policy guardrails, human approvals, contracts, audit logs & system health' },
+    'company-policies': { category: 'Company & Policies', title: 'Enterprise Company Control Center', subtitle: 'Organization profile, procurement rules, AI agent authority, delivery logistics & governance' },
+    'control-center': { category: 'Company & Policies', title: 'Enterprise Company Control Center', subtitle: 'Organization profile, procurement rules, AI agent authority, delivery logistics & governance' },
     // Sourcing Sub-Tabs
     'components': { category: 'Component Sourcing', title: 'Component Sourcing Intelligence & Directory', subtitle: 'Discover, compare and evaluate smartphone hardware suppliers, deterministic landed costs & Top 3/5 recommendations' },
     'rfqs': { category: 'Component Sourcing', title: 'RFQ Matrix & Sourcing Benchmarks', subtitle: 'Competitive bid comparisons, volume pricing tiers, and vendor quotas' },
@@ -586,14 +582,13 @@ const AppContent: React.FC = () => {
                   <div className="mb-6 flex flex-wrap items-center justify-between gap-3 bg-white/70 dark:bg-slate-900/70 p-2 rounded-2xl border border-slate-200/80 dark:border-slate-800/80 backdrop-blur-md shadow-sm">
                     <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
                       {[
-                        { id: 'buyer-profile', label: 'Buyer Profile & Delivery Hubs', icon: Building2 },
+                        { id: 'control-center', label: 'Company Control Center (9 Modules)', icon: Building2 },
                         {
                           id: 'governance',
-                          label: 'Policy Engine & Approvals',
+                          label: 'Approvals & Governance',
                           icon: ShieldCheck,
                           badge: pendingApprovals.length > 0 ? pendingApprovals.length : undefined,
                         },
-                        { id: 'ai-governance', label: 'AI Fleet Governance & Safety', icon: Bot },
                         { id: 'contracts-orders', label: 'Contracts, POs & Consignments', icon: FileCheck, badge: 5 },
                         { id: 'operations', label: 'System Operations & Telemetry', icon: Terminal },
                         { id: 'audit', label: 'Cryptographic Audit Trail', icon: Lock },
@@ -629,27 +624,23 @@ const AppContent: React.FC = () => {
                   </div>
 
                   {/* Company & Policies Active Sub-Tab View */}
-                  {currentCompanyTab === 'buyer-profile' && (
-                    <BuyerProfileSettingsView />
+                  {(currentCompanyTab === 'control-center' || currentCompanyTab === 'buyer-profile') && (
+                    <CompanyControlCenterView onRefreshGlobalData={loadAllData} />
                   )}
                   {currentCompanyTab === 'governance' && (
-                    <GovernanceView
-                      policies={policies}
-                      pendingRecommendations={pendingApprovals}
-                      onRefresh={loadAllData}
-                    />
+                    <CompanyControlCenterView initialSection="approvals-governance" onRefreshGlobalData={loadAllData} />
                   )}
                   {currentCompanyTab === 'ai-governance' && (
-                    <AiGovernanceView />
+                    <CompanyControlCenterView initialSection="ai-agent-authority" onRefreshGlobalData={loadAllData} />
+                  )}
+                  {currentCompanyTab === 'audit' && (
+                    <CompanyControlCenterView initialSection="audit-history" onRefreshGlobalData={loadAllData} />
                   )}
                   {currentCompanyTab === 'contracts-orders' && (
                     <ContractsOrdersView orgId={activeOrgId} />
                   )}
                   {currentCompanyTab === 'operations' && (
                     <OperationsCenterView />
-                  )}
-                  {currentCompanyTab === 'audit' && (
-                    <AuditView recommendations={recommendations} />
                   )}
                   {currentCompanyTab === 'data-quality' && (
                     <DataQualityView />

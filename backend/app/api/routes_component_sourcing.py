@@ -13,7 +13,7 @@ import math
 import hashlib
 import json
 import uuid
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, TypedDict
 from datetime import datetime, timezone, timedelta
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from pydantic import BaseModel, Field
@@ -37,10 +37,22 @@ from app.services.indian_logistics_service import IndianLogisticsService
 from app.agents.specialized_agents import explanation_agent
 
 
+class ManufacturingHub(TypedDict):
+    id: str
+    name: str
+    city: str
+    state: str
+    pin_code: str
+    lat: float
+    lng: float
+    freight_index: float
+    is_primary: bool
+
+
 router = APIRouter(prefix="/sourcing", tags=["Component Sourcing Intelligence"])
 
 # ---------------- DESTINATION HUBS ----------------
-MANUFACTURING_HUBS = [
+MANUFACTURING_HUBS: List[ManufacturingHub] = [
     {
         "id": "dest-blr-devanahalli",
         "name": "Bengaluru Electronics Manufacturing Hub (Foxconn-Apple Corridor)",
@@ -134,9 +146,9 @@ def resolve_destination(dest_name_or_id: Optional[str], org: Optional[Organizati
             None
         )
         if match:
-            return match
+            return dict(match)
 
-    return MANUFACTURING_HUBS[0]
+    return dict(MANUFACTURING_HUBS[0])
 
 
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -1032,8 +1044,12 @@ def create_sourcing_report(
     winner = rec_result["recommendations"][0]
     total_spend = winner["landed_cost"]["total_landed_cost"]
 
+    # Create cryptographic verification hash
+    raw_hash_content = f"{report_id}|{current_user.organization_id}|{comp.id}|{req.strategy}|{total_spend}"
+    verification_hash = hashlib.sha256(raw_hash_content.encode("utf-8")).hexdigest()
+
     # Raw report payload
-    sections = [
+    sections: List[Dict[str, Any]] = [
         {
             "section_number": 1,
             "title": "Executive Summary & Sourcing Mandate",
@@ -1218,14 +1234,10 @@ def create_sourcing_report(
                 "evaluated_by_user": current_user.email,
                 "buyer_organization": buyer_name,
                 "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+                "cryptographic_verification_hash": verification_hash,
             }
         },
     ]
-
-    # Create cryptographic verification hash
-    raw_hash_content = f"{report_id}|{current_user.organization_id}|{comp.id}|{req.strategy}|{total_spend}"
-    verification_hash = hashlib.sha256(raw_hash_content.encode("utf-8")).hexdigest()
-    sections[13]["content"]["cryptographic_verification_hash"] = verification_hash
 
     report_payload = {
         "report_id": report_id,

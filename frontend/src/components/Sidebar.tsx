@@ -39,6 +39,7 @@ export type TabType =
   | 'decision-ledger'
   | 'reconciliation'
   | 'reports-hub'
+  | 'control-center'
   | 'buyer-profile'
   | 'governance'
   | 'ai-governance'
@@ -95,7 +96,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     if (['reports', 'reports-hub', 'recommendations', 'simulator', 'decision-ledger'].includes(activeTab)) return 'reports';
     if (['risk-disruptions', 'risk-graph'].includes(activeTab)) return 'risk-disruptions';
     if (['finance-reconciliation', 'reconciliation'].includes(activeTab)) return 'finance-reconciliation';
-    if (['company-policies', 'buyer-profile', 'governance', 'ai-governance', 'audit', 'data-quality'].includes(activeTab)) return 'company-policies';
+    if (['company-policies', 'control-center', 'buyer-profile', 'governance', 'ai-governance', 'audit', 'data-quality'].includes(activeTab)) return 'company-policies';
     return 'dashboard';
   };
 

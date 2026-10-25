@@ -10,12 +10,15 @@ Endpoints:
 - POST /reports/export/csv -> Sanitized CSV download with spreadsheet formula injection defense
 """
 
+import logging
 from typing import Dict, Any, Optional, List
 from datetime import datetime, timezone
 from pydantic import BaseModel, Field
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.responses import PlainTextResponse
 from sqlalchemy.orm import Session
+
+logger = logging.getLogger(__name__)
 
 from app.db.session import SessionLocal
 from app.api.routes_auth import get_current_user

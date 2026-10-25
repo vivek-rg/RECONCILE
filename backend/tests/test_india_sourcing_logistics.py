@@ -69,12 +69,12 @@ def test_pin_code_validation_rules():
     # Mismatched PIN prefix (11 is Delhi, not Karnataka)
     valid, err = validate_indian_location("Karnataka", "Bengaluru", "110001")
     assert valid is False
-    assert "inconsistent" in err
+    assert err is not None and "inconsistent" in err
 
     # Foreign country rejection
     valid, err = validate_indian_location("California", "San Jose", "95110", country="United States")
     assert valid is False
-    assert "India-only" in err
+    assert err is not None and "India-only" in err
 
 
 def test_buyer_profile_authorization_isolation():

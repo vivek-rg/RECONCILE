@@ -1,12 +1,17 @@
 """DisruptionEvent SQLAlchemy model matching Supabase enterprise schema."""
 
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, TYPE_CHECKING
 from datetime import datetime, timezone
 from sqlalchemy import String, DateTime, JSON, ForeignKey
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, UUIDMixin
+
+if TYPE_CHECKING:
+    from app.models.recommendation import Recommendation
+    from app.models.audit_log import AuditLog
+    from app.models.purchase_order import PurchaseOrder
 
 JSON_TYPE = JSON().with_variant(JSONB, "postgresql")
 
@@ -21,7 +26,7 @@ class DisruptionEvent(Base, UUIDMixin):
     # severity: 'critical' | 'high' | 'medium' | 'low'
     severity: Mapped[str] = mapped_column(String(50), default="high", nullable=False)
     affected_components: Mapped[List[Any]] = mapped_column(JSON_TYPE, default=list)
-    parameters: Mapped[Dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
+    parameters: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON_TYPE, default=dict)
     # status: 'active' | 'mitigated' | 'resolved' | 'simulated'
     status: Mapped[str] = mapped_column(String(50), default="active", nullable=False)
     created_at: Mapped[datetime] = mapped_column(

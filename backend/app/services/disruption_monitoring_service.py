@@ -239,7 +239,7 @@ def resolve_organization_id(db: Session, org_identifier: Any) -> uuid.UUID:
     if not org_identifier:
         buyer_org = db.query(Organization).filter(Organization.type == "buyer").first()
         if buyer_org:
-            return buyer_org.id
+            return uuid.UUID(str(buyer_org.id))
         raise ValueError("No organization provided and no buyer organization found.")
 
     try:
@@ -255,11 +255,11 @@ def resolve_organization_id(db: Session, org_identifier: Any) -> uuid.UUID:
         )
     ).first()
     if org:
-        return org.id
+        return uuid.UUID(str(org.id))
 
     buyer_org = db.query(Organization).filter(Organization.type == "buyer").first()
     if buyer_org:
-        return buyer_org.id
+        return uuid.UUID(str(buyer_org.id))
 
     raise ValueError(f"Organization '{org_identifier}' not found.")
 
@@ -751,8 +751,8 @@ def get_disruption_alerts(
 
     results = []
     for a in alerts:
-        supp = supp_map.get(a.supplier_id)
-        comp = comp_map.get(a.component_id)
+        supp = supp_map.get(str(a.supplier_id)) if a.supplier_id else None
+        comp = comp_map.get(str(a.component_id)) if a.component_id else None
         results.append({
             "id": str(a.id),
             "fingerprint": a.alert_fingerprint,

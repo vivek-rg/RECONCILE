@@ -1,9 +1,13 @@
 from enum import Enum
 from datetime import date, datetime
-from typing import List, Optional
+from typing import List, Optional, TYPE_CHECKING
 from sqlalchemy import String, Float, Integer, Date, DateTime, Enum as SQLEnum, ForeignKey, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.models.base import Base, TimestampMixin
+
+if TYPE_CHECKING:
+    from app.models.supplier import Supplier
+    from app.models.product import Product
 
 
 class OrderStatus(str, Enum):

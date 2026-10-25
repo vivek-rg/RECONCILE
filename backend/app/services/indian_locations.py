@@ -9,10 +9,29 @@ Contains:
 """
 
 import re
-from typing import Dict, Any, List, Optional, Tuple
+from typing import Dict, Any, List, Optional, Tuple, TypedDict
+
+
+class IndianRegion(TypedDict):
+    name: str
+    code: str
+    is_ut: bool
+
+
+class IndianCluster(TypedDict):
+    cluster_id: str
+    name: str
+    city: str
+    state: str
+    pin_code: str
+    lat: float
+    lng: float
+    region_type: str
+    primary_industries: List[str]
+
 
 # All 28 States of India (Official Names & ISO 3166-2:IN codes)
-INDIAN_STATES = [
+INDIAN_STATES: List[IndianRegion] = [
     {"name": "Andhra Pradesh", "code": "AP", "is_ut": False},
     {"name": "Arunachal Pradesh", "code": "AR", "is_ut": False},
     {"name": "Assam", "code": "AS", "is_ut": False},
@@ -44,7 +63,7 @@ INDIAN_STATES = [
 ]
 
 # All 8 Union Territories of India
-INDIAN_UNION_TERRITORIES = [
+INDIAN_UNION_TERRITORIES: List[IndianRegion] = [
     {"name": "Andaman and Nicobar Islands", "code": "AN", "is_ut": True},
     {"name": "Chandigarh", "code": "CH", "is_ut": True},
     {"name": "Dadra and Nagar Haveli and Daman and Diu", "code": "DH", "is_ut": True},
@@ -55,7 +74,7 @@ INDIAN_UNION_TERRITORIES = [
     {"name": "Puducherry", "code": "PY", "is_ut": True},
 ]
 
-ALL_INDIAN_REGIONS = INDIAN_STATES + INDIAN_UNION_TERRITORIES
+ALL_INDIAN_REGIONS: List[IndianRegion] = INDIAN_STATES + INDIAN_UNION_TERRITORIES
 INDIAN_REGION_NAMES = {r["name"] for r in ALL_INDIAN_REGIONS}
 
 # Standard Indian PIN Code Regex:
@@ -139,7 +158,7 @@ PIN_CODE_STATE_PREFIXES: Dict[str, List[str]] = {
 
 # Major Indian Industrial, Electronics, and Hardware Manufacturing Clusters
 # Grounded in official industrial parks, SEZs, and hardware tech corridors
-MAJOR_INDIAN_CLUSTERS = [
+MAJOR_INDIAN_CLUSTERS: List[IndianCluster] = [
     {
         "cluster_id": "cluster-sriperumbudur",
         "name": "Sriperumbudur Electronics & Auto SEZ",
@@ -401,7 +420,7 @@ def validate_pin_code_format(pin_code: str) -> bool:
     """Validates that a PIN code is exactly 6 numeric digits and does not start with 0."""
     if not pin_code:
         return False
-    pin_code_str = str(pin_code).strip()
+    pin_code_str = pin_code.strip()
     return bool(PIN_CODE_REGEX.match(pin_code_str))
 
 
@@ -430,7 +449,7 @@ def validate_indian_location(
         return False, "City/locality name must be at least 2 characters."
 
     # PIN Code format validation
-    cleaned_pin = str(pin_code).strip()
+    cleaned_pin = pin_code.strip()
     if not validate_pin_code_format(cleaned_pin):
         return False, f"PIN Code '{cleaned_pin}' is invalid. Indian PIN codes must be exactly 6 digits starting with 1-9."
 

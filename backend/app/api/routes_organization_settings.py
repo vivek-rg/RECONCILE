@@ -423,7 +423,7 @@ def set_default_delivery_destination(
         else:
             d["is_default"] = False
 
-    if not matched:
+    if not matched or selected_dest is None:
         raise HTTPException(status_code=404, detail="Delivery destination not found.")
 
     settings["delivery_destinations"] = destinations

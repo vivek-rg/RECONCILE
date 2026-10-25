@@ -712,6 +712,112 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(data),
     }),
+
+  // Phase 8: Enterprise Company Control Center (All 9 Domains)
+  getControlCenterSummary: () =>
+    fetchJson<any>('/control-center/summary'),
+  getCompanyProfile: () =>
+    fetchJson<any>('/control-center/company-profile'),
+  updateCompanyProfile: (data: any) =>
+    fetchJson<any>('/control-center/company-profile', {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+  getControlCenterLocations: () =>
+    fetchJson<any>('/control-center/locations'),
+  addControlCenterLocation: (data: any) =>
+    fetchJson<any>('/control-center/locations', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  updateControlCenterLocation: (id: string, data: any) =>
+    fetchJson<any>(`/control-center/locations/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+  deleteControlCenterLocation: (id: string) =>
+    fetchJson<any>(`/control-center/locations/${id}`, {
+      method: 'DELETE',
+    }),
+  setDefaultControlCenterLocation: (id: string) =>
+    fetchJson<any>(`/control-center/locations/${id}/set-default`, {
+      method: 'PUT',
+    }),
+  updateControlCenterLogistics: (data: any) =>
+    fetchJson<any>('/control-center/locations/logistics-preferences', {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+  estimateControlCenterLogistics: (data: any) =>
+    fetchJson<any>('/control-center/locations/estimate-logistics', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  getProcurementRules: () =>
+    fetchJson<any>('/control-center/procurement-rules'),
+  updateProcurementRules: (data: any) =>
+    fetchJson<any>('/control-center/procurement-rules', {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+  simulateProcurementRule: (data: any) =>
+    fetchJson<any>('/control-center/procurement-rules/simulate', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  getAgentAuthority: () =>
+    fetchJson<any>('/control-center/agent-authority'),
+  updateAgentAuthority: (data: any) =>
+    fetchJson<any>('/control-center/agent-authority', {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+  getQualityCompliance: () =>
+    fetchJson<any>('/control-center/quality-compliance'),
+  updateQualityCompliance: (data: any) =>
+    fetchJson<any>('/control-center/quality-compliance', {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+  getSupplierManagement: () =>
+    fetchJson<any>('/control-center/supplier-management'),
+  updateSupplierManagementPolicy: (data: any) =>
+    fetchJson<any>('/control-center/supplier-management', {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+  setSupplierControlStatus: (supplierId: string, data: { status: string; notes?: string }) =>
+    fetchJson<any>(`/control-center/supplier-management/${supplierId}/status`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+  getFinanceCommercial: () =>
+    fetchJson<any>('/control-center/finance-commercial'),
+  updateFinanceCommercial: (data: any) =>
+    fetchJson<any>('/control-center/finance-commercial', {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+  getApprovalRequests: (status?: string) =>
+    fetchJson<any>(status ? `/control-center/approvals?status=${encodeURIComponent(status)}` : '/control-center/approvals'),
+  takeApprovalAction: (approvalId: string, data: { action: 'approve' | 'reject'; comments?: string }) =>
+    fetchJson<any>(`/control-center/approvals/${approvalId}/action`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  getAuditHistory: (limit?: number, entity_type?: string) => {
+    const params = new URLSearchParams();
+    if (limit) params.set('limit', String(limit));
+    if (entity_type) params.set('entity_type', entity_type);
+    const qs = params.toString();
+    return fetchJson<any>(`/control-center/audit-history${qs ? `?${qs}` : ''}`);
+  },
+  getIndianStates: () =>
+    fetchJson<any>('/control-center/indian-states'),
+  validateIndianLocation: (params: { state: string; city: string; pin_code: string; country?: string }) => {
+    const p = new URLSearchParams(params as Record<string, string>);
+    return fetchJson<any>(`/control-center/validate-location?${p.toString()}`);
+  },
 };
 
 

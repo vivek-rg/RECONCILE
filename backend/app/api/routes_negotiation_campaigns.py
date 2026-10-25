@@ -32,11 +32,13 @@ from app.models.enterprise import (
     Negotiation,
     NegotiationMessage,
     EnterprisePurchaseOrder,
+    ApprovalRequest,
     ScheduledSourcingReview,
     AuditEvent,
     DecisionLedger,
     WorkflowTransitionHistory,
 )
+from app.services.indian_logistics_service import IndianLogisticsService
 
 router = APIRouter()
 
@@ -710,13 +712,18 @@ def execute_counteroffer_round(
     campaign = db.query(NegotiationCampaign).filter(NegotiationCampaign.id == neg.campaign_id).first()
     supp = db.query(SupplierProfile).filter(SupplierProfile.id == neg.supplier_profile_id).first()
     comp = db.query(Component).filter(Component.id == neg.component_id).first()
+    if not supp or not comp:
+        raise HTTPException(
+            status_code=404,
+            detail="Supplier profile or component not found for negotiation."
+        )
     cat_item = db.query(SupplierCatalogItem).filter(
         SupplierCatalogItem.supplier_profile_id == supp.id,
         SupplierCatalogItem.component_id == comp.id
     ).first()
 
     # Seller Organization (Confidential Boundary)
-    seller_org = db.query(Organization).filter(Organization.id == supp.seller_org_id).first()
+    seller_org = db.query(Organization).filter(Organization.id == supp.seller_org_id).first() if supp.seller_org_id else None
     seller_settings = seller_org.settings_json if (seller_org and seller_org.settings_json) else {}
     seller_policy = seller_settings.get("private_negotiation_policy", {})
 
@@ -829,8 +836,8 @@ def execute_counteroffer_round(
     landed_calc = calculate_deterministic_landed_cost(
         base_unit_price=supplier_offered_price,
         quantity=target_qty,
-        supplier_lat=float(supp.lat),
-        supplier_lng=float(supp.lng),
+        supplier_lat=float(supp.lat) if supp.lat is not None else 12.9716,
+        supplier_lng=float(supp.lng) if supp.lng is not None else 77.5946,
         destination_hub=campaign.destination_hub if campaign else "Chennai Logistics Park & Sriperumbudur Hub",
         packaging_unit_cost=float(cat_item.packaging_cost_per_unit if cat_item else 5.0),
     )
@@ -905,12 +912,24 @@ def finalize_and_award_deal(
     campaign = db.query(NegotiationCampaign).filter(NegotiationCampaign.id == neg.campaign_id).first()
     supp = db.query(SupplierProfile).filter(SupplierProfile.id == neg.supplier_profile_id).first()
     comp = db.query(Component).filter(Component.id == neg.component_id).first()
+    if not supp or not comp:
+        raise HTTPException(status_code=404, detail="Supplier profile or component not found for negotiation.")
 
     agreed_unit_price = payload.agreed_price or neg.current_offered_price
     quantity = payload.quantity or (float(campaign.target_quantity) if campaign else 10000.0)
     delivery_days = payload.delivery_days or 7
     total_amount = round(agreed_unit_price * quantity, 2)
     po_num = f"PO-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{uuid.uuid4().hex[:5].upper()}"
+
+    # Check buyer organization procurement policy & agent authority thresholds
+    buyer_org = db.query(Organization).filter(Organization.id == neg.buyer_org_id).first()
+    b_settings = (buyer_org.settings_json or {}) if buyer_org else {}
+    proc_rules = b_settings.get("procurement_rules", {})
+    agent_auth = b_settings.get("agent_authority", {})
+    po_threshold = float(proc_rules.get("required_po_approval_threshold_inr", 1000000.0))
+    require_po_approval = bool(agent_auth.get("require_separate_po_approval", True))
+
+    needs_human_approval = require_po_approval or (total_amount > po_threshold)
 
     # Create Formal Purchase Order
     po = EnterprisePurchaseOrder(
@@ -925,10 +944,30 @@ def finalize_and_award_deal(
         currency="INR",
         lead_time_days=delivery_days,
         delivery_date=datetime.now(timezone.utc) + timedelta(days=delivery_days),
-        status="pending_approval" if total_amount > 5000000.0 else "approved",
-        approval_status="pending" if total_amount > 5000000.0 else "auto_approved",
+        status="pending_approval" if needs_human_approval else "approved",
+        approval_status="pending" if needs_human_approval else "auto_approved",
+        created_by=current_user.id,
     )
     db.add(po)
+    db.flush()
+
+    if needs_human_approval:
+        approval_req = ApprovalRequest(
+            id=uuid.uuid4(),
+            org_id=neg.buyer_org_id,
+            purchase_order_id=po.id,
+            title=f"PO Approval #{po_num}: {comp.name} from {supp.name} (₹{total_amount:,.2f})",
+            amount=total_amount,
+            risk_level="high" if total_amount > 2500000.0 else "medium",
+            triggered_rules=[
+                {"rule_id": "RULE_PO_THRESHOLD", "name": f"PO Total ₹{total_amount:,.2f} requires executive sign-off"}
+            ],
+            status="pending",
+            requested_by=current_user.id,
+            comments=f"Automated award from negotiation campaign '{campaign.name if campaign else 'Standard'}'. Ready for procurement governance review.",
+            created_at=datetime.now(timezone.utc),
+        )
+        db.add(approval_req)
 
     # Update Negotiation state
     neg.status = "agreed"
@@ -990,12 +1029,13 @@ def finalize_and_award_deal(
     db.add(ledger)
 
     # If all negotiations concluded, mark campaign completed
-    active_negs = db.query(Negotiation).filter(
-        Negotiation.campaign_id == campaign.id,
-        Negotiation.status == "active"
-    ).count()
-    if active_negs <= 1:
-        campaign.status = "completed"
+    if campaign:
+        active_negs = db.query(Negotiation).filter(
+            Negotiation.campaign_id == campaign.id,
+            Negotiation.status == "active"
+        ).count()
+        if active_negs <= 1:
+            campaign.status = "completed"
 
     db.commit()
 
@@ -1087,7 +1127,7 @@ def create_scheduled_review(
         "status": "scheduled" if review.is_active else "paused",
         "baseline_unit_price": settings.get("baseline_unit_price", 45.0),
         "target_quantity": settings.get("target_quantity", 10000),
-        "next_run_at": review.next_run_at.isoformat(),
+        "next_run_at": review.next_run_at.isoformat() if review.next_run_at else next_run.isoformat(),
         "message": f"Automated {review.frequency} sourcing refresh schedule configured successfully in Supabase."
     }
 
@@ -1365,6 +1405,8 @@ def step_campaign_simulation(
         raise HTTPException(status_code=400, detail="Campaign is already completed and awarded.")
 
     comp = db.query(Component).filter(Component.id == campaign.component_id).first()
+    if not comp:
+        raise HTTPException(status_code=404, detail="Campaign component not found")
     negs = db.query(Negotiation).filter(
         Negotiation.campaign_id == campaign.id,
         Negotiation.status.in_(["active", "escalated_to_human"]),
@@ -1404,6 +1446,8 @@ def step_campaign_simulation(
     updated_sessions = []
     for neg in negs:
         supp = db.query(SupplierProfile).filter(SupplierProfile.id == neg.supplier_profile_id).first()
+        if not supp:
+            continue
         cat_item = db.query(SupplierCatalogItem).filter(
             SupplierCatalogItem.supplier_profile_id == supp.id,
             SupplierCatalogItem.component_id == comp.id,
@@ -1442,8 +1486,8 @@ def step_campaign_simulation(
         landed = calculate_deterministic_landed_cost(
             base_unit_price=supp_price,
             quantity=campaign.target_quantity,
-            supplier_lat=float(supp.lat or 12.9863),
-            supplier_lng=float(supp.lng or 79.9720),
+            supplier_lat=float(supp.lat) if supp.lat is not None else 12.9863,
+            supplier_lng=float(supp.lng) if supp.lng is not None else 79.9720,
             destination_hub=campaign.destination_hub,
             packaging_unit_cost=float(cat_item.packaging_cost_per_unit if cat_item else 5.0),
         )
