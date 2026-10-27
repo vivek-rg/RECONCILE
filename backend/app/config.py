@@ -1,8 +1,14 @@
 from pathlib import Path
 from typing import Optional
+from dotenv import load_dotenv
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _project_root = Path(__file__).resolve().parent.parent.parent
+_env_file = _project_root / ".env"
+if _env_file.exists():
+    load_dotenv(_env_file)
+else:
+    load_dotenv()
 _default_db = (_project_root / "reconcile.db").resolve()
 
 

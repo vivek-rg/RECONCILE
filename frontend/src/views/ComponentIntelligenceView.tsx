@@ -68,6 +68,25 @@ export const ComponentIntelligenceView: React.FC<ComponentIntelligenceViewProps>
   const [recLoading, setRecLoading] = useState<boolean>(false);
   const [recResponse, setRecResponse] = useState<SourcingRecommendationResponse | null>(null);
 
+  // Layer 1 Commercial Agreement State
+  const [commercialLayers, setCommercialLayers] = useState<any | null>(null);
+
+  useEffect(() => {
+    if (selectedCompId) {
+      loadCommercialLayers();
+    }
+  }, [selectedCompId, destinationHub, quantity]);
+
+  const loadCommercialLayers = async () => {
+    if (!selectedCompId) return;
+    try {
+      const res = await api.getComponentCommercialLayers(selectedCompId, destinationHub, quantity);
+      setCommercialLayers(res);
+    } catch (err) {
+      console.error('Failed to load commercial layers:', err);
+    }
+  };
+
   // Detail Drawer State
   const [detailDrawerOpen, setDetailDrawerOpen] = useState<boolean>(false);
   const [productDetail, setProductDetail] = useState<SourcingProductDetailResponse | null>(null);
@@ -612,6 +631,63 @@ export const ComponentIntelligenceView: React.FC<ComponentIntelligenceViewProps>
         )}
       </div>
 
+      {/* ---------------- LAYER 1: EXISTING BUSINESS RELATIONSHIP ---------------- */}
+      {commercialLayers && (
+        <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200 uppercase tracking-wider">
+                Layer 1: Existing Business Relationship
+              </span>
+              <h3 className="font-bold text-sm text-slate-900">
+                Contracted Supplier & Historical Purchase Orders
+              </h3>
+            </div>
+            {commercialLayers.layer_1_existing_relationship?.has_contract ? (
+              <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-blue-600" />
+                Active Contract: {commercialLayers.layer_1_existing_relationship.contract.contract_number}
+              </span>
+            ) : (
+              <span className="px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200">
+                Not yet contracted (Evaluated against Target Baseline ₹{commercialLayers.component.target_unit_price})
+              </span>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-4 text-xs">
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <span className="text-slate-400 font-medium block">Contracted Supplier</span>
+              <span className="text-slate-900 font-bold mt-1 block text-sm">
+                {commercialLayers.layer_1_existing_relationship?.contract?.supplier_name || 'None (Spot / Sourcing)'}
+              </span>
+            </div>
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <span className="text-slate-400 font-medium block">Contracted Unit Price</span>
+              <span className="text-slate-900 font-black font-mono mt-1 block text-sm">
+                {commercialLayers.layer_1_existing_relationship?.contract
+                  ? `₹${commercialLayers.layer_1_existing_relationship.contract.contracted_unit_price.toFixed(2)}`
+                  : `₹${commercialLayers.component.target_unit_price} (Target)`}
+              </span>
+            </div>
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <span className="text-slate-400 font-medium block">Committed vs Fulfilled</span>
+              <span className="text-slate-900 font-mono font-bold mt-1 block">
+                {commercialLayers.layer_1_existing_relationship?.contract
+                  ? `${commercialLayers.layer_1_existing_relationship.contract.fulfilled_volume.toLocaleString('en-IN')} / ${commercialLayers.layer_1_existing_relationship.contract.volume_commitment.toLocaleString('en-IN')} units`
+                  : `${commercialLayers.layer_1_existing_relationship.purchase_orders_summary.total_quantity_ordered.toLocaleString('en-IN')} units ordered`}
+              </span>
+            </div>
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <span className="text-slate-400 font-medium block">Total Spend Committed</span>
+              <span className="text-slate-900 font-mono font-black mt-1 block text-sm">
+                ₹{(commercialLayers.layer_1_existing_relationship.purchase_orders_summary.total_spend_inr / 10000000).toFixed(2)} Cr
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ---------------- TOP 3 / TOP 5 RECOMMENDATION ENGINE BAR ---------------- */}
       <div className="p-6 rounded-2xl bg-white border border-indigo-100 shadow-xs space-y-5">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -746,6 +822,27 @@ export const ComponentIntelligenceView: React.FC<ComponentIntelligenceViewProps>
                         </div>
                       </div>
                     </div>
+
+                    {rec.commercial_comparison && (
+                      <div className="mt-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
+                        <div className="flex items-center justify-between text-[10px] text-slate-500 font-medium">
+                          <span>Comparison vs {rec.commercial_comparison.baseline_type === 'contracted_price' ? 'Contracted Price' : 'Target Baseline'}</span>
+                          <span className="font-mono font-bold text-slate-800">
+                            ₹{rec.commercial_comparison.baseline_price.toFixed(2)}
+                          </span>
+                        </div>
+                        <div
+                          className={`mt-1 text-xs font-bold flex items-center gap-1 ${
+                            rec.commercial_comparison.is_savings ? 'text-emerald-700' : 'text-rose-600'
+                          }`}
+                        >
+                          <span>{rec.commercial_comparison.is_savings ? '↓ Savings:' : '↑ Cost Premium:'}</span>
+                          <span className="font-mono">
+                            ₹{Math.abs(rec.commercial_comparison.unit_difference).toFixed(2)} / unit ({Math.abs(rec.commercial_comparison.percentage_difference)}%)
+                          </span>
+                        </div>
+                      </div>
+                    )}
 
                     <div className="mt-3.5 flex items-center justify-between gap-2 pt-2.5 border-t border-slate-100">
                       <button

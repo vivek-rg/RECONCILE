@@ -919,6 +919,12 @@ export interface DashboardKPIs {
   total_spend_formatted?: string;
   spend_trend_pct?: number;
   spend_trend_period?: string;
+  open_purchase_order_value?: number;
+  open_purchase_order_value_formatted?: string;
+  reconciled_spend?: number;
+  reconciled_spend_formatted?: string;
+  inventory_value?: number;
+  inventory_value_formatted?: string;
   active_purchase_orders: number;
   network_risk_score: number | null;
   network_risk_available: boolean;
@@ -942,6 +948,152 @@ export interface DashboardKPIs {
   max_supplier_concentration_pct: number | null;
   concentration_available: boolean;
   top_supplier_name: string;
+}
+
+export interface ComponentPurchasingItem {
+  component_id: string;
+  component_name: string;
+  specification: string;
+  category: string;
+  contracted_supplier: string;
+  contract_number?: string | null;
+  contract_status: string;
+  contracted_unit_price?: number | null;
+  contracted_unit_price_formatted?: string;
+  contracted_quantity?: number | null;
+  purchased_quantity: number;
+  received_quantity: number;
+  outstanding_quantity: number;
+  total_po_value: number;
+  total_po_value_formatted: string;
+  latest_quoted_price?: number | null;
+  latest_quoted_price_formatted?: string;
+  comparison_supplier?: string | null;
+  savings_or_premium_per_unit?: number | null;
+  savings_or_premium_pct?: number | null;
+  is_savings: boolean;
+  lead_time_days: number;
+  status: string;
+  last_updated: string;
+}
+
+export interface KPIDrilldownRecord {
+  record_id: string;
+  record_number: string;
+  entity_name: string;
+  partner_name?: string;
+  date: string;
+  status: string;
+  quantity?: number;
+  unit_price?: number;
+  unit_price_formatted?: string;
+  amount: number;
+  formatted_amount: string;
+  data_provenance: string;
+}
+
+export interface KPIDrilldownResponse {
+  status: string;
+  metric_id: string;
+  metric_name: string;
+  definition: string;
+  calculation_formula: string;
+  reporting_period: string;
+  category_filter: string;
+  total_value: number;
+  total_value_formatted: string;
+  records_count: number;
+  data_provenance: string;
+  assumptions_exclusions: string;
+  last_refreshed_at: string;
+  contributing_records: KPIDrilldownRecord[];
+}
+
+export interface ComponentCommercial360Response {
+  status: string;
+  component: {
+    id: string;
+    name: string;
+    sku: string;
+    category: string;
+    target_unit_price: number;
+    target_unit_price_formatted: string;
+    monthly_demand: number;
+    specifications: Record<string, any>;
+  };
+  contract?: {
+    contract_id: string;
+    contract_number: string;
+    title: string;
+    supplier_id: string;
+    supplier_name: string;
+    contracted_unit_price: number;
+    contracted_unit_price_formatted: string;
+    volume_commitment: number;
+    fulfilled_volume: number;
+    remaining_volume: number;
+    discount_percent: number;
+    payment_terms: string;
+    delivery_terms: string;
+    start_date: string;
+    end_date: string;
+    status: string;
+  } | null;
+  purchase_orders: Array<{
+    po_number: string;
+    supplier_name: string;
+    quantity: number;
+    unit_price: number;
+    unit_price_formatted: string;
+    total_amount: number;
+    total_amount_formatted: string;
+    status: string;
+    order_date: string;
+    delivery_date: string;
+  }>;
+  shipments: Array<{
+    tracking_number: string;
+    carrier: string;
+    origin: string;
+    destination: string;
+    quantity_shipped: number;
+    status: string;
+    estimated_delivery: string;
+    actual_delivery: string;
+  }>;
+  catalog_alternatives: Array<{
+    supplier_id: string;
+    supplier_name: string;
+    tier: string;
+    location: string;
+    unit_price: number;
+    unit_price_formatted: string;
+    min_order_qty: number;
+    lead_time_days: number;
+    monthly_capacity: number;
+    reliability_score: number;
+    quality_rating: number;
+    price_diff_vs_contract: number;
+    price_diff_pct: number;
+    is_savings: boolean;
+  }>;
+  rfqs: Array<{
+    rfq_number: string;
+    target_quantity: number;
+    target_price: number;
+    target_price_formatted: string;
+    status: string;
+    created_at: string;
+  }>;
+  negotiations: Array<{
+    negotiation_id: string;
+    supplier_name: string;
+    status: string;
+    target_price: number;
+    current_offer_price?: number;
+    current_offer_formatted?: string;
+    rounds_completed: number;
+  }>;
 }
 
 export interface SpendByCategoryItem {
@@ -978,11 +1130,16 @@ export interface SupplierNetworkStats {
 export interface RecentProcurementActivityItem {
   po_number: string;
   component: string;
+  component_id?: string;
   supplier: string;
+  supplier_id?: string;
   quantity: number;
+  unit_price?: number;
   value_inr: number;
+  value_formatted?: string;
   status: string;
   expected_delivery: string;
+  order_date?: string;
 }
 
 export interface ActiveDisruptionAlertItem {
@@ -991,7 +1148,9 @@ export interface ActiveDisruptionAlertItem {
   title: string;
   subtitle: string;
   time_ago: string;
+  financial_exposure?: number;
   data_provenance?: string;
+  is_verified?: boolean;
 }
 
 export interface SourcingPipelineItem {
@@ -1002,6 +1161,7 @@ export interface SourcingPipelineItem {
   category: string;
   target_quantity: number;
   target_price: number | null;
+  target_price_formatted?: string;
   status: string;
   quotes_count: number;
   required_delivery_date: string | null;
@@ -1049,10 +1209,13 @@ export interface RecommendedActionItem {
 export interface EnterpriseDashboardResponse {
   status: string;
   currency: string;
+  reporting_period?: string;
+  category_filter?: string;
   kpis: DashboardKPIs;
   spend_by_category: SpendByCategoryItem[];
+  component_purchasing_overview?: ComponentPurchasingItem[];
   sourcing_pipeline: SourcingPipelineItem[];
-  supplier_intelligence: SupplierIntelligenceItem[];
+  supplier_intelligence?: SupplierIntelligenceItem[];
   disruption_alerts: DisruptionAlertItem[];
   recommended_actions: RecommendedActionItem[];
   top_suppliers_display?: TopSupplierDisplayItem[];
@@ -1160,6 +1323,16 @@ export interface SourcingRecommendationItem extends SourcingSupplierItem {
     distance_score: number;
   };
   landed_cost: LandedCostBreakdown;
+  commercial_comparison?: {
+    baseline_price: number;
+    baseline_type: string;
+    baseline_supplier: string;
+    unit_difference: number;
+    total_difference: number;
+    percentage_difference: number;
+    is_savings: boolean;
+    comparison_label: string;
+  };
 }
 
 export interface SourcingRecommendationResponse {
@@ -1171,6 +1344,7 @@ export interface SourcingRecommendationResponse {
     target_unit_price: number;
     monthly_demand: number;
   };
+  existing_contract?: any | null;
   sourcing_parameters: {
     quantity: number;
     destination_hub: string;
@@ -1323,13 +1497,30 @@ export interface NegotiationSummaryItem {
   payment_terms: string;
   current_round: number;
   max_rounds: number;
-  status: 'active' | 'agreed' | 'rejected' | 'escalated_to_human' | 'expired';
+  status: 'active' | 'agreed' | 'rejected' | 'escalated_to_human' | 'expired' | 'paused' | 'cancelled';
+  is_paused?: boolean;
   communication_channel?: string;
   is_simulated?: boolean;
   escalation_reason?: string | null;
   message_count: number;
   latest_message_text?: string;
   latest_sender?: string;
+}
+
+export interface NegotiationEventItem {
+  id: string;
+  campaign_id: string;
+  negotiation_id: string | null;
+  event_type: string;
+  actor: string;
+  actor_type: string;
+  round_number?: number | null;
+  payload?: Record<string, any>;
+  policy_check?: Record<string, any>;
+  is_simulated: boolean;
+  provenance?: 'verified_connected_channel' | 'authorized_supplier_portal' | 'simulated_demo_response' | 'human_buyer_override' | 'internal_system_event' | string;
+  provenance_label?: string;
+  created_at: string;
 }
 
 export interface CampaignOverviewData {
@@ -1366,7 +1557,7 @@ export interface NegotiationMessageItem {
     | 'EXPIRY'
     | 'HUMAN_APPROVAL_REQUEST'
     | 'FINAL_NEGOTIATED_QUOTATION';
-  sender_type: 'buyer_agent' | 'supplier_agent' | 'buyer_user' | 'supplier_user';
+  sender_type: 'buyer_agent' | 'seller_agent' | 'supplier_agent' | 'buyer_user' | 'supplier_user' | 'seller_user' | string;
   round_number: number;
   proposed_unit_price: number;
   proposed_quantity: number;
@@ -1377,8 +1568,11 @@ export interface NegotiationMessageItem {
   calculation_evidence_json: Record<string, any>;
   is_auto_generated: boolean;
   is_simulated: boolean;
+  provenance?: 'verified_connected_channel' | 'authorized_supplier_portal' | 'simulated_demo_response' | 'human_buyer_override' | 'internal_system_event' | string;
+  provenance_label?: string;
   idempotency_key?: string;
   created_at: string;
+  is_pending?: boolean;
 }
 
 export interface ScheduledSourcingReviewItem {

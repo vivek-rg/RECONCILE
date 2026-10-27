@@ -94,8 +94,14 @@ class GroqProvider:
                 if k:
                     keys.append(KeyState(key=k, name=f"CUSTOM_KEY_{idx+1}"))
         else:
+            try:
+                from app.config import settings
+            except Exception:
+                settings = None
+
             for env_var in ["GROQ_KEY", "GROQ_KEY2", "GROQ_KEY3"]:
-                val = os.getenv(env_var, "").strip()
+                setting_val = getattr(settings, env_var, None) if settings else None
+                val = (setting_val or os.getenv(env_var, "") or "").strip()
                 if val and not val.startswith("your_") and len(val) > 10:
                     keys.append(KeyState(key=val, name=env_var))
 

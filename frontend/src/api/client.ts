@@ -277,8 +277,31 @@ export const api = {
   // ==========================================
 
   // Executive Dashboard — Real KPIs from database
-  getEnterpriseKPIs: () =>
-    fetchJson<import('../types').EnterpriseDashboardResponse>('/dashboard/enterprise-kpis'),
+  getEnterpriseKPIs: (period?: string, category?: string) => {
+    const params = new URLSearchParams();
+    if (period) params.append('period', period);
+    if (category && category !== 'All' && category !== 'All Components') params.append('category', category);
+    const qs = params.toString();
+    return fetchJson<import('../types').EnterpriseDashboardResponse>(`/dashboard/enterprise-kpis${qs ? `?${qs}` : ''}`);
+  },
+
+  getKPIDrilldown: (metricId: string, period?: string, category?: string) => {
+    const params = new URLSearchParams();
+    if (period) params.append('period', period);
+    if (category && category !== 'All' && category !== 'All Components') params.append('category', category);
+    const qs = params.toString();
+    return fetchJson<import('../types').KPIDrilldownResponse>(`/dashboard/kpi-drilldown/${metricId}${qs ? `?${qs}` : ''}`);
+  },
+
+  getComponentCommercial360: (componentId: string) =>
+    fetchJson<import('../types').ComponentCommercial360Response>(`/dashboard/components/${componentId}/commercial-360`),
+
+  getComponentCommercialLayers: (componentId: string, destinationHub?: string, quantity = 50000) => {
+    const params = new URLSearchParams();
+    if (destinationHub) params.append('destination_hub', destinationHub);
+    params.append('quantity', String(quantity));
+    return fetchJson<any>(`/sourcing/components/${componentId}/commercial-layers?${params.toString()}`);
+  },
 
   // Decision Ledger & Explainability
   getDecisionLedgerList: (limit = 50) =>
@@ -428,7 +451,15 @@ export const api = {
     ),
   sendNegotiationCounter: (
     negotiationId: string,
-    payload: { counter_price?: number; message_text?: string; payment_terms?: string }
+    payload: {
+      action?: string;
+      counter_price?: number;
+      message_text?: string;
+      payment_terms?: string;
+      lead_time_days?: number;
+      delivery_terms?: string;
+      resume_option?: 'keep_paused' | 'resume_auto' | 'require_approval';
+    }
   ) =>
     fetchJson<{
       negotiation_id: string;
@@ -439,6 +470,7 @@ export const api = {
       new_landed_cost?: number;
       supplier_message?: string;
       status: string;
+      is_paused?: boolean;
       message?: string;
     }>(`/negotiation/sessions/${negotiationId}/counter`, {
       method: 'POST',
@@ -513,6 +545,40 @@ export const api = {
       `/negotiation/campaigns/${campaignId}/cancel`,
       { method: 'POST', body: JSON.stringify({ reason }) }
     ),
+
+  pauseNegotiationSession: (negotiationId: string, reason?: string) =>
+    fetchJson<{ negotiation_id: string; status: string; is_paused: boolean; message: string }>(
+      `/negotiation/sessions/${negotiationId}/pause`,
+      { method: 'POST', body: JSON.stringify({ reason }) }
+    ),
+
+  resumeNegotiationSession: (negotiationId: string, reason?: string) =>
+    fetchJson<{ negotiation_id: string; status: string; is_paused: boolean; message: string }>(
+      `/negotiation/sessions/${negotiationId}/resume`,
+      { method: 'POST', body: JSON.stringify({ reason }) }
+    ),
+
+  stepSingleSession: (negotiationId: string) =>
+    fetchJson<{
+      negotiation_id: string;
+      round_number: number;
+      buyer_counter_price: number;
+      supplier_offered_price: number;
+      status: string;
+      landed_cost: number;
+      message: string;
+    }>(`/negotiation/sessions/${negotiationId}/step`, { method: 'POST' }),
+
+  getCampaignEvents: (campaignId: string) =>
+    fetchJson<{ campaign_id: string; total_events: number; events: any[] }>(
+      `/negotiation/campaigns/${campaignId}/events`
+    ),
+
+  getSessionEvents: (negotiationId: string) =>
+    fetchJson<{ negotiation_id: string; total_events: number; events: any[] }>(
+      `/negotiation/sessions/${negotiationId}/events`
+    ),
+
 
 
   // Phase 3: Intelligence Reports & Decision Analytics

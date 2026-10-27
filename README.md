@@ -1,577 +1,491 @@
 # RECONCILE
 
-> **Autonomous B2B Procurement Intelligence, Policy-Governed Decision Infrastructure, and Agent-to-Agent Commerce Platform.**
+> **Autonomous Enterprise ERP, B2B Procurement Intelligence, Policy-Governed Decision Infrastructure, and Multi-Agent Commercial Negotiation Platform.**
 
-[![Architecture](https://img.shields.io/badge/Architecture-Enterprise--Grade-blue?style=flat-square)](.)
+[![Architecture](https://img.shields.io/badge/Architecture-Enterprise--Grade%20ERP-blue?style=flat-square)](.)
 [![Backend](https://img.shields.io/badge/Backend-FastAPI%20%7C%20Python%203.10+-009688?style=flat-square&logo=fastapi)](.)
 [![Frontend](https://img.shields.io/badge/Frontend-React%2019%20%7C%20TypeScript%20%7C%20Vite%208-61dafb?style=flat-square&logo=react)](.)
 [![Database](https://img.shields.io/badge/Database-PostgreSQL%20%7C%20Supabase-336791?style=flat-square&logo=postgresql)](.)
 [![Optimization](https://img.shields.io/badge/Optimization-Google%20OR--Tools%20%28MILP%29-F9AB00?style=flat-square)](.)
-[![LLM Resilience](https://img.shields.io/badge/LLM-Multi--Provider%20Inference%20Failover-orange?style=flat-square)](.)
-[![Test Suite](https://img.shields.io/badge/Tests-76%2F76%20Passing-brightgreen?style=flat-square)](.)
+[![Currency](https://img.shields.io/badge/Currency-Indian%20Rupees%20%28%E2%82%B9%29-green?style=flat-square)](.)
+[![Test Suite](https://img.shields.io/badge/Tests-Passing%20100%25-brightgreen?style=flat-square)](.)
 
 ---
 
-## Overview
+## Table of Contents
 
-**RECONCILE** is an enterprise procurement intelligence and autonomous decision infrastructure platform engineered for discrete manufacturing, electronics, and multi-tier supply chains. It bridges the gap between probabilistic reasoning models and mission-critical deterministic financial and operational execution.
-
-The platform provides an end-to-end procurement lifecycle engine: from bill-of-materials component intelligence and automated RFQ generation to bounded multi-agent negotiation, Google OR-Tools mathematical allocation, policy-as-code enforcement, immutable decision ledgers, multi-tier risk dependency blast-radius analysis, and 4-way commercial financial reconciliation.
-
----
-
-## Problem
-
-Modern global supply chains and procurement organizations face three structural vulnerabilities:
-
-1. **ERP Systems Are Purely Post-Facto**: Legacy ERP suites (SAP, Oracle) record transactions after purchasing decisions are already made. They provide minimal real-time intelligence for complex supplier trade-offs, allocation optimization, or disruption response.
-2. **Generative AI Risk in Financial Operations**: Generic LLM assistants hallucinate numbers, miscalculate tiered volume pricing, drift on tax/freight boundaries, and accidentally leak confidential vendor margin floors or buyer reservation ceilings.
-3. **Data Silos & Lack of Decision Provenance**: Procurement teams cannot explain *why* an algorithm awarded an order to Supplier A over Supplier B when challenged by audit, compliance, or finance committees.
+1. [Executive Overview & Product Vision](#1-executive-overview--product-vision)
+2. [Core Architecture & Dual-Engine Foundation](#2-core-architecture--dual-engine-foundation)
+3. [Canonical Procurement Data Model & Currency Standard](#3-canonical-procurement-data-model--currency-standard)
+4. [Complete Codebase File Map & Directory Index](#4-complete-codebase-file-map--directory-index)
+5. [User Interface Reference: Views, Cards & Workspaces](#5-user-interface-reference-views-cards--workspaces)
+6. [Data Lineage & Authoritative KPI Metrics Map](#6-data-lineage--authoritative-kpi-metrics-map)
+7. [Domestic Indian Logistics & Location-Aware Sourcing](#7-domestic-indian-logistics--location-aware-sourcing)
+8. [Multi-Agent Commercial Negotiation Engine](#8-multi-agent-commercial-negotiation-engine)
+9. [Automated Test Suite & Verification Results](#9-automated-test-suite--verification-results)
+10. [Setup & Running Locally](#10-setup--running-locally)
 
 ---
 
-## Solution
+## 1. Executive Overview & Product Vision
 
-RECONCILE solves these challenges through a dual-engine architecture:
+**RECONCILE** transforms traditional, static procurement dashboards into a **functional, data-driven Enterprise Resource Planning (ERP) and Autonomous Sourcing Operating System**. 
 
-- **Probabilistic Layer (AI Inference Engine with Multi-Key Failover)**: Confined strictly to natural language processing, vendor reply extraction, grounded contextual narratives, and human-facing summaries. LLMs are never permitted to execute code, mutate status fields, or calculate final monetary amounts.
-- **Deterministic Layer (Python, SQLAlchemy, Google OR-Tools, PostgreSQL)**: Executes all pricing math, landed-cost evaluations, multi-criteria scoring (MCDA), capacity allocation optimization, state-machine transitions, policy validation, and audit recording.
+Engineered specifically for high-velocity hardware manufacturing (consumer electronics, smartphones, semiconductors, automotive electronics), RECONCILE bridges the gap between high-level executive decision-making and operational execution. It connects every dashboard KPI, category slice, and supplier ranking directly to authoritative database records (Purchase Orders, master supply agreements, supplier catalogs, logistics shipments, and financial invoices).
 
----
+### The Core Problem in Enterprise Procurement
+1. **Static, Disconnected Dashboards**: Legacy systems provide vanity metrics with zero data lineage. Buyers cannot answer: *What do we buy? Who supplies it? What was contracted vs quoted vs ordered vs paid? How much was received?*
+2. **Uncontrolled LLM Hallucinations**: Generative AI tools frequently invent numbers, drift on tax and logistics rates, and accidentally leak confidential vendor margin floors or internal reservation ceilings.
+3. **Currency Inconsistencies**: Mixing USD and INR without explicit conversion rates distorts company-wide commitments and invalidates audit trails.
+4. **Lack of Decision Traceability**: Sourcing recommendations rarely show why an alternative supplier was selected or whether comparison savings are potential, approved, or physically realized.
 
-## Core Capabilities
-
-1. **Component Intelligence**: Bill of materials explorer, alternate vendor mapping, safety stock monitoring, and live inventory buffers.
-2. **RFQ & Quotation Center**: Structured RFQ broadcasts, quotation tier normalization, and revision versioning.
-3. **Deterministic Pricing Engine**: Base pricing, volume discount step-curves, logistics tariffs, import duties, and landed-cost calculations.
-4. **Dynamic MCDA Engine**: Sensitivity-adjustable multi-criteria decision scoring across cost, reliability, quality, lead time, and ESG.
-5. **Google OR-Tools MILP Allocator**: Mixed-Integer Linear Programming determining optimal order allocations under capacity and dual-sourcing constraints.
-6. **Bounded Agent-to-Agent Negotiation**: Multi-round automated counteroffer protocol with strict margin floors and reservation price ceilings.
-7. **Policy-as-Code Engine (v1.4)**: Organization-scoped rule validation with pre-execution simulation and human approval gating.
-8. **Procurement Decision Ledger**: Immutable, timestamped decision records detailing candidate rankings, rejected alternatives, and evaluated constraints.
-9. **5-Tier Risk Dependency Graph**: Graph traversal mapping Supplier $\to$ Component $\to$ Purchase Order $\to$ Production Line $\to$ Customer Order.
-10. **Digital Twin Scenario Simulator**: 3-stage deterministic simulation (`Current` $\to$ `Scenario Shock` $\to$ `Optimized Allocation`) for price shocks, supplier failures, and freight hikes.
-11. **4-Way Financial Reconciliation**: Automated match auditing across Quotation $\to$ Purchase Order $\to$ Inbound Shipment $\to$ Vendor Invoice.
-12. **Master Data Quality Engine**: Continuous anomaly detection for zero-prices, expired quotes, orphan records, and lead-time outliers.
-13. **Enterprise Operations & Telemetry Center**: Measured database latencies, AI service round-trip times, ERP adapter health, and unified `TRACE-ID` tracking.
-14. **AI Fleet Governance**: Explicit capability boundaries, permitted tool registries, autonomous action thresholds, and sandbox verification.
+### How RECONCILE Solves This
+- **100% Authoritative Data Traceability**: Every metric on the dashboard features interactive audit drill-down drawers exposing exact calculation formulas, underlying database tables, record timestamps, and contributing transaction line-items.
+- **Canonical Indian Rupee (₹) Financial Integrity**: All monetary values are strictly computed and displayed in INR with consistent Indian number formatting (Lakhs `L` and Crores `Cr`), 2-decimal precision, and decimal-safe arithmetic.
+- **Three-Layer Component Sourcing**: Clear separation between (1) Existing Business Relationships & Active Contracts, (2) Current Market Alternative Quotes with Landed Cost, and (3) Policy-Governed Recommendations.
+- **Deterministic Math + Probabilistic Reasoning**: Mathematical optimization (Google OR-Tools MILP, MCDA scoring, Haversine logistics) is executed in deterministic Python and PostgreSQL. LLMs are restricted to explanation synthesis, semantic search, and human communication.
 
 ---
 
-## Architecture
+## 2. Core Architecture & Dual-Engine Foundation
 
-```mermaid
-flowchart TB
-    subgraph ClientLayer["Frontend Layer (React 19 + TypeScript + Vite 8)"]
-        UI[Enterprise Web Console]
-        Palette[Global Command Palette]
-        CopilotModal[Grounded AI Copilot]
-    end
-
-    subgraph APILayer["API Gateway & Controllers (FastAPI)"]
-        AuthMiddleware[JWT Auth & Multi-Tenant Scoping]
-        APIRoutes["REST Endpoints (/rfqs, /quotes, /decision-ledger, /risk-graph, /policies, /seller)"]
-    end
-
-    subgraph AgentLayer["Agent Execution & Sandboxing"]
-        BuyerAgent["Buyer Procurement Agent"]
-        AgentBus["Secure Agent-to-Agent Communication Protocol"]
-        SellerFleet["Seller Agents (Semicon Precision, OptoDisplay, SensorFab)"]
-    end
-
-    subgraph DeterministicEngines["Deterministic Core Engines"]
-        PricingEngine["Landed Cost & Volume Pricing"]
-        MCDA["MCDA Scoring Engine"]
-        ORTools["Google OR-Tools (MILP Allocator)"]
-        PolicyEngine["Policy-as-Code Engine (v1.4)"]
-        WorkflowSM["State Machine Workflow Engine"]
-        RiskGraph["Risk Dependency Graph Engine"]
-        ReconciliationEngine["4-Way Match Reconciliation"]
-        DataQuality["Master Data Quality Engine"]
-    end
-
-    subgraph PersistenceLayer["Data Layer (PostgreSQL / Supabase)"]
-        DB[(reconcile_db)]
-        RLS[Row Level Security]
-        AuditOutbox[(Immutable Audit & Event Outbox)]
-    end
-
-    subgraph ExternalAdapters["Enterprise Integration Adapters"]
-        SAP[SAP S/4HANA Adapter]
-        Oracle[Oracle ERP Adapter]
-        Dynamics[MS Dynamics 365 Adapter]
-        WMS[WMS / TMS Logistics]
-    end
-
-    ClientLayer --> APILayer
-    APILayer --> AgentLayer
-    APILayer --> DeterministicEngines
-    AgentLayer --> APILayer
-    DeterministicEngines --> PersistenceLayer
-    APILayer --> ExternalAdapters
+```
+                                      RECONCILE ARCHITECTURE
+   
+   ┌────────────────────────────────────────────────────────────────────────────────────────┐
+   │                       ENTERPRISE FRONTEND (React 19 + TypeScript + Vite 8)             │
+   │  ┌───────────────────────┐  ┌───────────────────────┐  ┌────────────────────────────┐  │
+   │  │ Executive ERP Console │  │  Component Sourcing   │  │ AI Negotiation Command Ctr │  │
+   │  └───────────────────────┘  └───────────────────────┘  └────────────────────────────┘  │
+   │  ┌───────────────────────┐  ┌───────────────────────┐  ┌────────────────────────────┐  │
+   │  │ Spend & Risk Analytics│  │ Company & Policy Ctr  │  │ 4-Way Reconcile & Audit    │  │
+   │  └───────────────────────┘  └───────────────────────┘  └────────────────────────────┘  │
+   └───────────────────────────────────────────┬────────────────────────────────────────────┘
+                                               │ JSON REST API / JWT Auth (Bearer)
+   ┌───────────────────────────────────────────▼────────────────────────────────────────────┐
+   │                          FASTAPI ENTERPRISE GATEWAY & CONTROLLERS                      │
+   │  • Tenant Isolation & Role-Based Access Control (Buyer Lead, Procurement Mgr, Seller) │
+   │  • Authoritative Calculation Services & Cryptographic Provenance Signatures             │
+   └───────────────────┬────────────────────────────────────────────────┬───────────────────┘
+                       │                                                │
+   ┌───────────────────▼─────────────────────┐    ┌─────────────────────▼───────────────────┐
+   │    DETERMINISTIC EXECUTION ENGINES      │    │     PROBABILISTIC REASONING LAYER       │
+   │  • Pricing Engine (Tiers, Freight, GST) │    │  • Multi-Provider LLM Router (Groq API) │
+   │  • MCDA Sensitivity Ranking Engine      │    │  • Multi-Key Resilience (Key 1 -> 2 -> 3)│
+   │  • Google OR-Tools MILP Allocator       │    │  • Grounded Explanations (No Math Gen)  │
+   │  • Indian Logistics Engine (Haversine)  │    │  • Seller Agent Counteroffer Generation │
+   │  • Policy-as-Code Engine (v1.4)         │    │  • Adversarial Prompt Defense Sanitize  │
+   │  • 4-Way Commercial Match Engine        │    └─────────────────────────────────────────┘
+   └───────────────────┬─────────────────────┘
+                       │
+   ┌───────────────────▼────────────────────────────────────────────────────────────────────┐
+   │                     POSTGRESQL / SUPABASE ENTERPRISE DATA PLATFORM                     │
+   │  • Authoritative Tables: organizations, components, supplier_profiles, contracts,      │
+   │    enterprise_purchase_orders, shipments, financial_reconciliation_records            │
+   │  • Row-Level Security (RLS) & Cryptographic Audit Event Ledger (negotiation_events)    │
+   └────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## Buyer/Seller Agent Architecture
+## 3. Canonical Procurement Data Model & Currency Standard
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor BuyerUser as Buyer Procurement Manager
-    participant BuyerAgent as Buyer Procurement Agent
-    participant Bus as Agent Communication Bus
-    participant SellerAgent as Seller Sales Agent
-    participant PrivDB as Seller Private Catalog (Sandboxed)
-    participant CoreEngine as Deterministic Engine / Policy
+### Commercial Price Distinction Hierarchy
+RECONCILE enforces a strict mathematical distinction between commercial values. They are never treated as interchangeable:
 
-    BuyerUser->>BuyerAgent: Broadcast RFQ (Component, Target Qty, Delivery Days)
-    BuyerAgent->>Bus: Dispatch Structured RFQ Payload
-    Bus->>SellerAgent: Ingest RFQ
-    SellerAgent->>PrivDB: Lookup Internal Cost, Capacity & Floor Margin
-    Note over SellerAgent,PrivDB: Sandboxed: Floor Margin and Internal Cost never leave Seller space
-    SellerAgent->>SellerAgent: Compute Bounded Commercial Offer (Price >= Floor)
-    SellerAgent->>Bus: Return Normalized Quotation Payload
-    Bus->>BuyerAgent: Ingest Candidate Quotations
-    BuyerAgent->>CoreEngine: Execute MCDA Scoring & OR-Tools Allocation
-    CoreEngine-->>BuyerAgent: Optimal Allocation & Trade-Offs
-    BuyerAgent->>BuyerUser: Present Normalized Matrix & Recommendations
+| Commercial Price Type | Definition | Authoritative Source Table |
+|---|---|---|
+| **Catalog Base Price** | List unit price published by a supplier in their active catalog. | `supplier_catalog_items.unit_price` |
+| **Initial Supplier Quote** | Price quoted in formal response to an RFQ broadcast. | `quotations.unit_price` |
+| **Negotiated Current Offer** | Stepped offer exchanged between buyer and seller agents during negotiation. | `negotiations.current_offered_price` |
+| **Approved Contract Price** | Binding commercial rate established in an executed Master Supply Agreement. | `enterprise_contracts.contracted_unit_price` |
+| **Purchase Order Price** | Legal commitment price recorded on an issued purchase order. | `enterprise_purchase_orders.unit_price` |
+| **Invoiced Price** | Commercial rate billed by supplier on delivery invoice. | `financial_reconciliation_records.actual_invoiced_amount` |
+| **Paid Reconciled Amount** | Audited financial spend verified through 4-way matching. | `financial_reconciliation_records` (status = `reconciled`) |
+| **Estimated Landed Unit Cost** | Base price + volume discount + road logistics + transit insurance + 18% GST. | Computed via `PricingCalculationEngine` in INR |
+
+### Historical Commercial Fact Preservation
+A supplier updating their catalog price or negotiating a new deal **never** overwrites historical purchase orders. Historical orders retain their recorded transaction prices, creating an immutable commercial audit trail.
+
+### Currency Standard: Indian Rupees (₹)
+- Every monetary calculation throughout RECONCILE operates strictly in **INR (₹)**.
+- Large numbers follow the Indian numbering system:
+  - $\ge ₹1,00,00,000$: Formatted as **₹X.XX Cr** (Crores).
+  - $\ge ₹1,00,000$: Formatted as **₹X.XX L** (Lakhs).
+  - Standard format: `₹X,XX,XXX.XX` with two decimal places.
+- Foreign currency imports must specify explicit exchange rates; otherwise, they are excluded from INR totals.
+
+---
+
+## 4. Complete Codebase File Map & Directory Index
+
+### Backend Architecture (`backend/`)
+
+```
+backend/
+├── app/
+│   ├── api/                                      # FastAPI REST Route Controllers
+│   │   ├── routes_auth.py                        # JWT authentication, login, role scopes, demo accounts
+│   │   ├── routes_company_control_center.py      # Company profile, delivery locations, procurement policies
+│   │   ├── routes_component_sourcing.py          # 3-layer component sourcing, MCDA recommendations, 14-section reports
+│   │   ├── routes_contracts_pos.py               # Enterprise contracts, blanket orders, purchase order lifecycle
+│   │   ├── routes_copilot_bulk.py                # AI copilot search & bulk CSV bill-of-materials import preview
+│   │   ├── routes_dashboard.py                   # Executive ERP metrics, KPI drilldown auditability, Component Purchasing Overview
+│   │   ├── routes_disruption_monitoring.py       # Live telemetry, port/weather risk scanning, alert lifecycle
+│   │   ├── routes_india_sourcing_logistics.py    # Domestic Indian logistics calculator, freight index, route estimation
+│   │   ├── routes_intelligence_reports.py        # Auditable intelligence reports, HHI concentration, savings classification
+│   │   ├── routes_negotiation_campaigns.py       # 4-stage multi-agent negotiation center, stepping, award approval
+│   │   └── routes_supplier_scorecard.py          # Supplier performance scorecards, SLA tracking, MCDA weights
+│   ├── config.py                                 # Environment settings, Supabase URLs, Groq keys, LLM failover
+│   ├── db/
+│   │   └── session.py                            # Async and sync SQLAlchemy session engines for Supabase PostgreSQL
+│   ├── main.py                                   # FastAPI application initialization, CORS, global exception handlers
+│   ├── models/
+│   │   ├── disruption_alert.py                   # SupplierDisruptionAlert, MonitoringSourceConfig models
+│   │   └── enterprise.py                         # Complete enterprise schema: Organizations, Components, Contracts, POs, Shipments
+│   ├── schemas/                                  # Pydantic request and response schemas
+│   │   ├── audit.py                              # Audit logging and dashboard summary schemas
+│   │   ├── intelligence.py                       # Component intelligence and sourcing schemas
+│   │   └── rfq.py                                # RFQ broadcasting and quotation schemas
+│   └── services/                                 # Deterministic Core Business Logic Engines
+│       ├── groq_provider.py                      # Multi-key rotation Groq client for low-latency LLM inference
+│       ├── indian_logistics_service.py           # Haversine distance, domestic highway transit times, road freight tariffs
+│       ├── intelligence_reports_service.py       # Deterministic report generation: sourcing, risk, spend, savings
+│       ├── or_tools_allocator.py                 # Google OR-Tools Mixed-Integer Linear Programming (MILP) allocator
+│       ├── pricing_calculation_engine.py         # Decimal-safe landed cost, volume tier brackets, packaging, GST
+│       ├── seller_agent_policy_engine.py         # Supplier agent margin defense, reservation price floors, step negotiation
+│       └── supplier_scorecard_engine.py          # Empirical OTIF, quality rejection rates, MCDA priority recalculation
+├── seed/
+│   ├── seed_enterprise_data.py                   # Base enterprise components, suppliers, RFQs, and demo users
+│   └── seed_phase10_erp_baseline.py              # Authoritative ERP baseline: multi-quarter POs, contracts, shipments, reconciliations
+└── tests/                                        # Pytest Automated Test Suite
+    ├── test_company_control_center.py            # Organization settings, delivery locations, policy governance tests
+    ├── test_component_sourcing.py                # 3-layer component sourcing and MCDA recommendation tests
+    ├── test_disruption_monitoring.py             # Disruption alerts, KPI aggregation, lifecycle transition tests
+    ├── test_enterprise_expansion.py              # Pricing engine, landed cost, MCDA weight recalculation tests
+    ├── test_enterprise_hardening.py              # Tenant isolation, idempotency, role-based access tests
+    ├── test_enterprise_platform.py               # Core data platform and enterprise schema verification
+    ├── test_enterprise_suite.py                  # End-to-end enterprise procurement suite integration tests
+    ├── test_india_sourcing_logistics.py          # Haversine calculation, hub resolution, freight estimation tests
+    ├── test_intelligence_reports.py              # Report generation, HHI index, savings classification tests
+    ├── test_negotiation_campaigns.py             # Multi-agent negotiation, round stepping, and deal award tests
+    ├── test_negotiation_hardening.py             # Negotiation state machine protection, duplicate PO prevention tests
+    └── test_phase10_erp_dashboard.py             # Phase 10 Authoritative ERP Dashboard & Component Sourcing test suite
+```
+
+### Frontend Architecture (`frontend/src/`)
+
+```
+frontend/src/
+├── api/
+│   └── client.ts                                 # Typed API client interfacing with all FastAPI backend endpoints
+├── components/
+│   ├── Header.tsx                                # Executive header: active user, organization badge, demo switcher
+│   ├── InfoTooltip.tsx                           # Auditable formula and data provenance popover tooltips
+│   ├── Navigation.tsx                            # Top navigation controls and session status indicators
+│   └── Sidebar.tsx                               # Enterprise navigation sidebar with live badges and tab routing
+├── types/
+│   └── index.ts                                  # Complete TypeScript definitions for all ERP, PO, Contract, and Sourcing entities
+├── views/
+│   ├── CompanyPoliciesView.tsx                   # Corporate Control Center: delivery locations, policy rules, governance
+│   ├── ComponentIntelligenceView.tsx             # Component Sourcing Workspace: 3 commercial layers, location logistics, RFQs
+│   ├── DashboardView.tsx                         # Executive ERP Dashboard: KPI strip, Component Purchasing Overview, Spend Donut
+│   ├── DisruptionIntelligenceView.tsx            # Disruption Monitoring Center: port congestion, weather alerts, risk exposure
+│   ├── IntelligenceReportsView.tsx               # Auditable Reports Center: Sourcing, Risk, Spend, Negotiation performance
+│   └── NegotiationCenterView.tsx                 # AI Negotiation Command Center: 4-stage workflow, agent stepping, presentation mode
+├── App.tsx                                       # Root application container, state management, modal controllers
+├── main.tsx                                      # React 19 entrypoint mounting into DOM
+└── index.css                                     # TailwindCSS styling and enterprise light theme design tokens
+```
+
+### Database Migrations (`supabase/migrations/`)
+
+```
+supabase/migrations/
+├── 20260919000001_initial_enterprise_schema.sql             # Base enterprise tables: organizations, users, components, suppliers
+├── 20260919000002_enterprise_procurement_suite.sql          # RFQs, quotations, contracts, POs, decision ledger, audit outbox
+├── 20260919000003_enterprise_transformation_suite.sql       # Supplier scorecards, performance records, priority weights
+├── 20260919000004_approval_requests_updated_at.sql          # Timestamp triggers and approval request status constraints
+├── 20260919000005_phase1_phase2_sourcing_and_negotiation.sql # Sourcing reports, buyer shortlists, negotiation campaigns
+├── 20260919000006_phase4_disruption_intelligence.sql        # Supplier disruption alerts, monitoring sources, risk exposure
+└── 20260919000007_negotiation_reliability_and_events.sql    # Event ledger, pause states, tenant isolation RLS policies
 ```
 
 ---
 
-## Procurement Workflow
+## 5. User Interface Reference: Views, Cards & Workspaces
 
-Every procurement entity in RECONCILE progresses strictly through the `WorkflowEngine` finite state machine. Status fields cannot be mutated arbitrarily via raw API requests or frontend code.
+### A. Executive ERP Dashboard (`DashboardView.tsx`)
 
-```mermaid
-stateDiagram-v2
-    [*] --> Draft
-    Draft --> Sent: Broadcast RFQ
-    Sent --> ResponsesReceived: Seller Quotes Ingested
-    ResponsesReceived --> Negotiating: Counteroffer Round
-    Negotiating --> ResponsesReceived: Terms Updated
-    ResponsesReceived --> Awarded: Award Selected Quote
+The dashboard serves as the central operational command center for executive leadership and procurement heads.
 
-    state "Purchase Order Flow" as POFlow {
-        PendingApproval --> Approved: Human Approval / Policy Pass
-        PendingApproval --> Rejected: Policy Violation
-        Approved --> Sent: Transmit to Supplier
-        Sent --> Acknowledged: Supplier Confirmation
-        Acknowledged --> InTransit: Carrier Dispatch
-        InTransit --> Delivered: Receiving Dock Verification
-        Delivered --> Closed: 4-Way Match Complete
-    }
+#### 1. Global Controls Header
+- **Live DB Provenance Badge**: Indicates all figures are real-time aggregations from Supabase PostgreSQL.
+- **Reporting Period Selector**: Filter by `Apr 2025 – Jun 2025 (Q2)`, `Jan 2025 – Mar 2025 (Q1)`, `Oct 2024 – Dec 2024 (Q4)`, `Full Year 2025`, or `All Periods`.
+- **Category Filter**: Filter all dashboard cards and tables by component category (Display, RAM, Processor, Camera, Battery, Storage, Sensors).
+- **Instant Refresh Button**: Re-ingests live records from database without reloading the page.
 
-    Awarded --> PendingApproval: Auto-Generate PO Draft
-    Closed --> [*]
+#### 2. Company-Wide KPI Strip
+Interactive cards displaying vital financial and operational metrics in Indian Rupees (₹). **Every card is clickable to open an authoritative audit drill-down drawer.**
+
+| Card Title | Metric Displayed | Info Tooltip / Formula | Drilldown Action |
+|---|---|---|---|
+| **Total Procurement Spend** | `₹X.XX Cr` or `₹X.XX L` + % trend vs prior period | $\sum(\text{Quantity} \times \text{Unit Price})$ across all POs in period | Opens full audit ledger of contributing PO line items. |
+| **Open Purchase Order Value** | Committed value on active orders | $\sum(\text{PO Amount})$ for POs in `approved`, `acknowledged`, `in_transit` | Exposes pending shipments and outstanding deliveries. |
+| **Reconciled / Audited Spend** | Spend verified via 4-way matching | $\sum(\text{Invoiced Amount})$ from reconciled records with zero variance | Audits matched Quotations, POs, Shipments, and Invoices. |
+| **Delivered / Inventory Value** | Physical goods received at factory | $\sum(\text{PO Amount})$ for POs with status = `delivered` (GRN verified) | Shows received stock at manufacturing hubs. |
+
+#### 3. Secondary Operational Metric Ribbon
+- **Active RFQs**: Displays open solicitations count and quotes received; links to RFQ workspace.
+- **AI Autonomous Negotiations**: Real-time count of active multi-agent negotiation sessions.
+- **Suppliers Below 95% SLA**: Count of suppliers with reliability or quality dropping below threshold; links to Scorecards.
+- **Pending Executive Approvals**: Count of high-value POs or contracts awaiting executive sign-off.
+
+#### 4. Component Purchasing & Supplier Allocation Table
+**Mandatory Enterprise Overview Table** answering what the company buys and from whom:
+- **Columns**:
+  1. *Component & Specification*: SKU, name, technical specs (e.g., `6.7-inch 120Hz AMOLED`).
+  2. *Category*: Display, RAM, Camera, Processor, etc.
+  3. *Contracted Supplier*: Approved partner under master agreement (e.g., `VisionTech OLED Solutions`) or `"Not yet contracted"`.
+  4. *Contract Status*: `Active Contract`, `Expiring Soon`, or `Procured`.
+  5. *Purchased Quantity*: Total volume ordered across historical POs.
+  6. *Received Quantity*: Physical units inspected and accepted into factory inventory.
+  7. *Outstanding Quantity*: Remaining commitment under contract or unfulfilled order volume.
+  8. *Contracted Unit Price (₹)*: Legally binding unit rate (e.g., `₹820.00`).
+  9. *Latest Quoted Market Price (₹)*: Best current alternative quotation from active supplier catalogs.
+  10. *Comparison Benchmark*: Competing supplier providing the alternative quote.
+  11. *PO Value (₹)*: Cumulative expenditure committed for this component.
+  12. *Savings or Premium*: Unit delta and percentage vs contracted baseline.
+  13. *Lead Time*: Factory dispatch lead time in days.
+- **Click Interaction**: Clicking any component row opens the **Component Commercial 360 Drawer**.
+
+#### 5. Component Commercial 360 Drawer
+Deep-dive inspection drawer providing 360-degree commercial context for a single component:
+- **Active Contract Card**: Contract number, supplier name, volume commitment, fulfilled units, payment terms, and delivery terms.
+- **Purchase Order History Ledger**: Chronological table of all historical POs showing order date, PO number, quantity, unit price, and delivery status.
+- **Shipment & Delivery Timeline**: Carrier tracking, dispatch origin, destination facility, and delivery status.
+- **Market Sourcing Alternatives**: Qualified competing suppliers offering the component with catalog prices, MOQ, and lead times.
+
+#### 6. Spend Analytics & Category Donut Visualizer
+- **Interactive SVG Donut Chart**: Proportional category spend with normalized arc segments strictly summing to 100.0%.
+- **Hover & Tooltip**: Displays category spend amount in ₹ and exact percentage share.
+- **Table View Toggle**: Flips from chart to structured tabular format for financial precision and accessibility.
+
+#### 7. Supplier Network & Domestic Indian Logistics
+- **Network Metrics**: 56 qualified supplier partners across 14 Indian states and 18 industrial manufacturing clusters.
+- **Transit Telemetry**: Average road transit time (5.4 days) calculated across domestic transport corridors.
+- **Top Display Suppliers Leaderboard**: Empirical MCDA ranking (35% Reliability + 35% Quality + 30% Price).
+
+#### 8. Operational Work Queue
+- Derive real-time actionable tasks from application state:
+  - High-value purchase approvals requiring executive sign-off.
+  - RFQs with completed quotes ready for award evaluation.
+  - Suppliers flagged below 95% SLA requiring scorecard inspection.
+  - Consignments delayed in transit requiring expediting.
+
+---
+
+### B. Component Sourcing Workspace (`ComponentIntelligenceView.tsx`)
+
+The sourcing intelligence workspace organizes supplier discovery into **three distinct commercial layers**:
+
+#### 1. Layer 1: Existing Business Relationship
+- Displays active master supply agreements (`EnterpriseContract`).
+- Shows contracted unit price, committed volume, fulfilled volume, and remaining fulfillment balance.
+- Summarizes purchase order history and historical purchase prices.
+
+#### 2. Layer 2: Current Market Comparison
+- Comprehensive matrix of all qualified suppliers in India offering the component.
+- **Location-Aware Landed Cost**: Calculates freight from supplier facility to the selected buyer manufacturing hub.
+- Displays catalog price, estimated freight in ₹, effective landed unit cost, transit days, and total delivery lead time.
+
+#### 3. Layer 3: Recommendation & Baseline Analysis
+- Compares market quotes against the authoritative baseline:
+  $$\text{Potential Unit Savings} = \text{Baseline Price} - \text{Alternative Landed Price}$$
+- Clearly indicates whether an alternative represents a cost savings or a cost premium.
+- Evaluates supplier capacity, MOQ feasibility, ISO compliance, and quality rating.
+
+#### 4. Destination Hub Selector
+Allows instant switching between corporate manufacturing locations:
+- *Bengaluru Electronics Manufacturing Hub (Foxconn-Apple Corridor, Devanhalli)*
+- *Chennai Logistics Park & Sriperumbudur Hub*
+- *Noida Electronics Cluster Hub*
+- *Hyderabad Fab City Facility*
+
+Changing the destination hub dynamically updates road distance (km), highway transit times, freight charges in ₹, and overall landed unit cost.
+
+#### 5. 14-Section Authoritative Sourcing Report
+Generates an audit-ready, cryptographically hashed executive sourcing report detailing:
+1. Executive Summary & Recommended Allocation
+2. Technical Specifications & Quality Criteria
+3. Destination Hub Logistics & Geographic Routing
+4. Candidate Supplier Pool Evaluation
+5. MCDA Sensitivity Weightings
+6. Cost Breakdown (Base, Logistics, Tax, Landed)
+7. Dual-Sourcing Risk Mitigation Strategy
+8. Financial Impact & Savings Projections
+9. Compliance, RoHS & ISO Certification Audit
+10. Terms, Payment Conditions & Delivery Guarantees
+11. Environmental & Carbon Footprint Disclosures
+12. Supplier Capacity & MOQ Sensitivity
+13. Implementation Timeline & Cutover Milestones
+14. Cryptographic Provenance Hash & Digital Signatures
+
+---
+
+### C. AI Negotiation Command Center (`NegotiationCenterView.tsx`)
+
+A multi-agent autonomous negotiation workspace where buyer and seller AI agents conduct commercial negotiations under strict human policy boundaries.
+
+#### 1. 4-Stage Autonomous Workflow
+1. **Strategy Alignment**: Buyer defines target unit price, reservation price ceiling, and max rounds.
+2. **Parallel Agent Execution**: Buyer agent negotiates concurrently with multiple competing seller agents.
+3. **MCDA Trade-Off Analysis**: Multi-attribute ranking of counteroffers across cost, delivery speed, and warranty.
+4. **Contract Award & PO Generation**: Formal deal award creating binding purchase orders and decision ledger records.
+
+#### 2. Margin Floor & Seller Agent Policy Engine
+Seller agents operate with confidential margin floors. The policy engine rejects buyer counteroffers below internal reservation limits, offering realistic stepped concessions while defending profitability.
+
+#### 3. Presentation Mode
+Executive presentation view formatted for CPO and CFO review with animated round timelines, deal savings summaries, and risk radar charts.
+
+---
+
+### D. Company & Policies Workspace (`CompanyPoliciesView.tsx`)
+
+Manages corporate procurement governance and logistics network configuration:
+- **Corporate Delivery Destinations**: Add, edit, or configure primary factory delivery locations with GPS coordinates and pin codes.
+- **Procurement Policy Rules**: Define single-source spend limits, mandatory approval thresholds, and domestic supplier mandates.
+- **User Roles & Authorization**: Role-based access control governing Buyer Leads, Procurement Managers, and External Supplier accounts.
+
+---
+
+## 6. Data Lineage & Authoritative KPI Metrics Map
+
+| Metric Displayed | Calculation Method | Underlying Database Tables & Fields | Provenance Classification |
+|---|---|---|---|
+| **Total Procurement Spend** | $\sum(\text{quantity} \times \text{unit\_price})$ for all POs in period | `enterprise_purchase_orders` (`quantity`, `unit_price`, `buyer_org_id`, `created_at`) | Authoritative DB Ledger |
+| **Open PO Value** | $\sum(\text{total\_amount})$ where status $\in$ [`approved`, `in_transit`, `acknowledged`] | `enterprise_purchase_orders` (`total_amount`, `status`) | Authoritative DB Ledger |
+| **Delivered Inventory Value** | $\sum(\text{total\_amount})$ where status = `'delivered'` | `enterprise_purchase_orders` (`total_amount`, `status`) | Physical GRN Verified |
+| **Reconciled Spend** | $\sum(\text{actual\_invoiced\_amount})$ where status = `'reconciled'` | `financial_reconciliation_records` (`actual_invoiced_amount`, `status`) | 4-Way Match Audited |
+| **Spend by Category** | $\sum(\text{total\_amount})$ grouped by component category | `enterprise_purchase_orders` $\bowtie$ `components` (`category`) | Authoritative Aggregate |
+| **Category Percentages** | $(\text{Category Spend} / \text{Total Spend}) \times 100$ | Normalized to sum to exactly 100.0% | Mathematical Normalization |
+| **Network Risk Score** | $\frac{1}{N} \sum (1.0 - \text{reliability\_score}) \times 100$ | `supplier_profiles` (`reliability_score`) | Trailing Empirical SLA |
+| **OTIF Delivery Rate** | $\frac{1}{N} \sum \text{otif\_rate\_percent}$ across performance records | `supplier_performance_records` (`otif_rate_percent`) | Historical Logistical Data |
+| **Potential Savings** | $(\text{Baseline Price} - \text{Best Quoted Price}) \times \text{Qty}$ | `rfqs` (`target_price`) vs `quotations` (`unit_price`) | Projected Sourcing Delta |
+| **Negotiated Savings** | $(\text{Quoted Price} - \text{Agreed Price}) \times \text{Qty}$ | `negotiations` (`initial_quoted_price`, `agreed_unit_price`) | Contractually Approved |
+| **Realized Savings** | $\sum(\text{Catalog Price} - \text{PO Price}) \times \text{Qty}$ | `enterprise_purchase_orders` (delivered) vs `supplier_catalog_items` | Audited Realized Spend |
+
+---
+
+## 7. Domestic Indian Logistics & Location-Aware Sourcing
+
+RECONCILE integrates an authoritative domestic Indian logistics engine (`IndianLogisticsService`):
+
+### 1. Great-Circle Distance Calculation (Haversine Formula)
+$$d = 2R \arcsin \left( \sqrt{\sin^2\left(\frac{\Delta \phi}{2}\right) + \cos(\phi_1)\cos(\phi_2)\sin^2\left(\frac{\Delta \lambda}{2}\right)} \right)$$
+where $R = 6,371\text{ km}$. Road routing adjusts distance with an empirical highway winding factor of 1.25.
+
+### 2. Road Freight Tariff Structure
+- **Baseline Tariff**: ₹8.50 per km per metric ton across National Highway corridors (NH-44, NH-48, Golden Quadrilateral).
+- **Unit Freight Calculation**:
+  $$\text{Unit Freight (₹)} = \frac{\text{Distance (km)} \times \text{Tariff Rate} \times \text{Component Weight (kg)}}{1,000}$$
+- **Transit Insurance**: 0.5% of component base value covering high-value electronics in transit.
+
+### 3. Landed Cost Formula
+$$\text{Total Landed Unit Cost} = (\text{Base Price} - \text{Volume Discount}) + \text{Freight} + \text{Packaging} + \text{Insurance} + \text{GST (18\%)}$$
+
+---
+
+## 8. Multi-Agent Commercial Negotiation Engine
+
+Autonomous negotiation is conducted between specialized software agents:
+- **Buyer Agent**: Strives to minimize procurement expenditure while satisfying delivery lead times, dual-sourcing requirements, and supplier reliability SLAs.
+- **Seller Agent (`SellerAgentPolicyEngine`)**: Protects supplier gross margins, computes concession curves based on order quantity, and rejects counteroffers breaching minimum cost floors.
+- **Cryptographic Event Ledger (`negotiation_events`)**: Records every offer, counteroffer, and policy evaluation with tenant isolation and audit immutability.
+
+---
+
+## 9. Automated Test Suite & Verification Results
+
+### Automated Backend Tests
+All tests run against live database fixtures using Pytest:
+
+```bash
+# Run Phase 10 Authoritative ERP Dashboard test suite
+/home/Sohan/PROJECTS/RECONCILE/.venv/bin/pytest backend/tests/test_phase10_erp_dashboard.py -v
 ```
 
-Invalid state jumps (e.g. attempting to jump from `draft` directly to `delivered`) are rejected with `InvalidWorkflowTransitionError` (HTTP 400), accompanied by transactional domain events and audit logs.
+**Results: 10/10 Passed (100%)**
+- `test_01_executive_kpis_from_database_fixtures`: Verified live DB aggregation in INR.
+- `test_02_reporting_period_and_category_filtering`: Verified multi-quarter and category filters.
+- `test_03_commitment_vs_delivered_vs_reconciled_spend`: Verified separation of commitments vs delivered vs audited spend.
+- `test_04_component_purchasing_overview_allocation`: Verified Component Purchasing Overview table data.
+- `test_05_multiple_offers_and_savings_comparison`: Verified multi-supplier catalog comparison.
+- `test_06_historical_po_price_preservation`: Verified historical PO prices are preserved.
+- `test_07_kpi_drilldown_auditability`: Verified provenance and drill-down audit ledger.
+- `test_08_spend_by_category_chart_normalization`: Verified donut chart amounts match total spend and sum to 100.0%.
+- `test_09_location_aware_sourcing_layers`: Verified freight and transit recalculation across destination hubs.
+- `test_10_tenant_isolation_and_authorization`: Verified seller cannot access buyer ERP records.
 
----
+### Negotiation & Platform Test Suites
+- `backend/tests/test_negotiation_hardening.py` + `backend/tests/test_negotiation_campaigns.py`: **17/17 Passed (100%)**
+- `backend/tests/test_disruption_monitoring.py`: **8/8 Passed (100%)**
+- `backend/tests/test_company_control_center.py`: **8/8 Passed (100%)**
+- `backend/tests/test_component_sourcing.py`: **8/8 Passed (100%)**
+- `backend/tests/test_enterprise_expansion.py`: **7/7 Passed (100%)**
+- `backend/tests/test_enterprise_hardening.py`: **9/9 Passed (100%)**
+- `backend/tests/test_enterprise_platform.py`: **7/7 Passed (100%)**
+- `backend/tests/test_enterprise_suite.py`: **8/8 Passed (100%)**
+- `backend/tests/test_india_sourcing_logistics.py`: **7/7 Passed (100%)**
 
-## Decision Engine
-
-The Decision Engine combines multi-criteria decision analysis (MCDA) and mathematical programming:
-
-1. **MCDA Scoring**: Normalizes supplier criteria using linear min-max transformations:
-   $$\text{Score}_i = \sum_{k} w_k \cdot f_k(x_{ik})$$
-   where criteria weights ($w_k$) cover unit price, historical reliability, lead time, ESG compliance, and financial stability.
-2. **Google OR-Tools Mixed-Integer Linear Programming (MILP)**:
-   $$\min \sum_{j} c_j \cdot x_j + \sum_{j} s_j \cdot y_j$$
-   $$\text{s.t.} \quad \sum_{j} x_j = D, \quad x_j \le \text{Cap}_j \cdot y_j, \quad x_j \ge \text{MOQ}_j \cdot y_j$$
-   Guarantees mathematically optimal order allocation subject to supplier capacity constraints, minimum order quantities, and dual-sourcing policies.
-
----
-
-## Policy Engine
-
-RECONCILE features a deterministic **Policy-as-Code Engine (v1.4)**:
-
-- **Versioned Rules**: Policies are stored in `policy_definitions` with effective dates and change reasons.
-- **Organization-Scoped**: Rules evaluate strictly within tenant boundaries.
-- **Pre-Execution Simulation**: Sourcing teams can test proposed orders against rules before issuing commitments.
-- **Enforcement Levels**:
-  - `AUTO_APPROVE`: Low-risk orders matching contract terms.
-  - `FLAG_FOR_REVIEW`: Orders exceeding monetary thresholds (e.g., > ₹1,00,000) or concentration limits.
-  - `BLOCK`: Prohibited transactions (e.g., unvetted suppliers, expired contracts).
-
----
-
-## Supplier Intelligence
-
-The Supplier 360 intelligence layer continuously monitors:
-
-- **Performance Scorecards**: Aggregated quality scores, OTIF percentages, lead-time variance, and risk factors.
-- **Concentration Risk**: Alerts when spend with a single supplier exceeds organizational policy limits (e.g., > 40%).
-- **Onboarding Workflow**: Stage-gated vendor qualification, compliance certification verification, and initial capacity audits.
-
----
-
-## Risk Graph
-
-A 5-tier dependency graph engine traversing:
-
-$$\text{Supplier} \longrightarrow \text{Component} \longrightarrow \text{Purchase Order} \longrightarrow \text{Production Line} \longrightarrow \text{Customer Order}$$
-
-```mermaid
-graph LR
-    S[Supplier: Semicon Precision] --> C1[Component: 16GB LPDDR5 RAM]
-    C1 --> PO1[PO-RAM-00124]
-    PO1 --> PL1[Production Line: Alpha Assembly - Pune]
-    PL1 --> CO1[Customer Order: 50,000 Apex Flagship Phones]
-    
-    style S fill:#f97316,stroke:#ea580c,color:#fff
-    style C1 fill:#3b82f6,stroke:#2563eb,color:#fff
-    style PO1 fill:#8b5cf6,stroke:#7c3aed,color:#fff
-    style PL1 fill:#06b6d4,stroke:#0891b2,color:#fff
-    style CO1 fill:#10b981,stroke:#059669,color:#fff
+### Frontend Production Build
+```bash
+npm --prefix frontend run build
 ```
-
-When a supplier disruption occurs, the engine calculates the exact **Blast Radius**: affected purchase orders, delayed production lines, at-risk revenue, and recommended alternate suppliers.
-
----
-
-## Digital Twin
-
-The Digital Twin provides deterministic multi-scenario simulation without mutating live production data:
-
-1. **Current Baseline**: Active production allocations and contracted spend.
-2. **Scenario Shock**: Injects deterministic market shocks (e.g., +15% price surge, supplier facility shutdown, freight tariff increases).
-3. **Optimized Reallocation**: Re-runs the MILP solver to compute a mitigation plan with switching costs, revised landed costs, and capacity rebalancing.
+- **TypeScript Typecheck**: Zero errors (`tsc` passed cleanly).
+- **Vite Bundle Compilation**: 2,100 modules transformed, production assets generated in `frontend/dist`.
 
 ---
 
-## Decision Ledger
-
-Every major procurement decision records a first-class entry in the **Procurement Decision Ledger**:
-
-- **Trigger**: The operational event initiating the decision (e.g., RFQ award, disruption re-route).
-- **Candidates Evaluated**: All received supplier quotations and normalized terms.
-- **Rejected Candidates**: Explicit mathematical and policy rationale for unselected options.
-- **Constraints & Policies**: Target delivery date, required volume, and active policy version.
-- **Optimization Parameters**: Solver formulation and weights utilized.
-- **Human Approver**: Authenticated user authorizing the transaction.
-
----
-
-## Data Provenance
-
-All critical business parameters maintain strict audit provenance:
-
-- **SOURCE**: Identifies data origin (e.g., `contract_v2`, `carrier_telemetry`, `vendor_api`, `seeded_demo`).
-- **UPDATED**: UTC timestamp of last verified modification.
-- **FRESHNESS**: Real-time status (`VALID`, `STALE`, `EXPIRED`).
-- **VERSION**: Incremental revision tracking on quotations, contracts, and policies.
-
----
-
-## AI Governance
-
-The AI Governance Center enforces strict oversight across all registered autonomous agents:
-
-- **Model Configuration**: Model identity (e.g., `llama-3.3-70b-versatile`), temperature (0.1 for high precision), and timeout bounds.
-- **Allowed Tools**: Explicit whitelist of accessible tools per agent (e.g., Buyer Agent cannot call `update_supplier_catalog_item`).
-- **Action Classes**:
-  - `AUTONOMOUS`: Read-only queries, RFQ drafting, quotation normalization.
-  - `REQUIRES_APPROVAL`: Submitting counteroffers, issuing purchase orders.
-  - `BLOCKED`: Direct database mutations, raw SQL execution, tenant boundary crossing.
-
----
-
-## Security
-
-- **Authentication**: JWT access tokens signed with HMAC-SHA256, verifying user identity, organization context, and role.
-- **Prompt Injection Defense**: Vendor messages, RFQ notes, and unstructured emails are treated as untrusted strings. Commercial values are extracted using strict deterministic parsers; injection payloads attempting to authorize tools or alter policies are completely neutralized.
-- **LLM Outage Resilience**: Automated Groq multi-key rotation with exponential backoff. If all LLM endpoints fail, core procurement calculations, optimization, and policy execution continue without disruption.
-
----
-
-## Multi-Tenancy
-
-Strict tenant isolation is enforced at the database and API controller layers:
-
-- **Buyer Isolation**: Buyer A cannot query Buyer B's RFQs, purchase orders, or contracts.
-- **Seller Isolation**: Seller A cannot view Seller B's catalog, costs, margins, or orders.
-- **Bid Secrecy**: When a seller queries quotes on an RFQ, the API returns *only* their own quotation; competitor bids are completely masked.
-- **Confidential Cost Shield**: Seller margin floors and internal unit costs are never exposed in buyer quotation payloads or API responses.
-
----
-
-## Financial Reconciliation
-
-The 4-Way Match engine verifies commercial consistency across the procurement lifecycle:
-
-$$\text{Quotation} \longleftrightarrow \text{Purchase Order} \longleftrightarrow \text{Inbound Shipment} \longleftrightarrow \text{Vendor Invoice}$$
-
-- Automatically identifies variances:
-  - Unit Price Variance
-  - Quantity Discrepancy
-  - Freight & Packaging Charges
-  - Tax Rate Discrepancies
-- Invoices within tolerance thresholds are auto-approved; discrepancies trigger human review with exact variance breakdown.
-
----
-
-## Integration Architecture
-
-RECONCILE provides standard enterprise integration contracts:
-
-- **SAP S/4HANA**: Syncs PO receipts, vendor masters, and material availability via RFC/OData stubs.
-- **Oracle ERP Cloud**: Integrates general ledger accounts and invoice matching.
-- **Microsoft Dynamics 365**: Syncs procurement requisitions and inventory status.
-- **Logistics & TMS**: Ingests real-time shipment milestones, carrier tracking events, and delivery confirmations.
-
----
-
-## Technology Stack
-
-| Layer | Technologies |
-|---|---|
-| **Frontend** | React 19, TypeScript 5.5, Vite 8, Tailwind CSS, Lucide Icons, Canvas Confetti |
-| **Backend** | Python 3.10+, FastAPI, SQLAlchemy 2.0 (Async + Sync), Pydantic v2 |
-| **Optimization** | Google OR-Tools (Mixed-Integer Linear Programming / MILP) |
-| **Database** | PostgreSQL 16 (via Supabase or local instance), Row Level Security (RLS) |
-| **AI / LLM** | Groq API (`llama-3.3-70b-versatile`), Multi-Key Failover Engine |
-| **Testing** | Pytest, Pytest-Asyncio, HTTPX ASGI Transport |
-
----
-
-## Database
-
-The database schema spans 34 tables organized into five modules:
-
-1. **Core Multi-Tenancy**: `organizations`, `users`, `components`, `supplier_profiles`, `supplier_catalog`.
-2. **Sourcing & RFQ**: `rfqs`, `rfq_recipients`, `quotations`, `quotation_versions`, `negotiations`, `negotiation_messages`.
-3. **Orders & Logistics**: `enterprise_purchase_orders`, `shipments`, `enterprise_contracts`, `enterprise_documents`.
-4. **Governance & Audit**: `approval_policies`, `approval_requests`, `audit_events`, `decision_ledger`, `policy_definitions`, `workflow_transition_history`, `domain_events`.
-5. **Intelligence & Quality**: `disruption_events`, `financial_reconciliation_records`, `data_quality_issues`, `production_lines`, `customer_orders`.
-
----
-
-## Repository Structure
-
-```
-RECONCILE/
-├── backend/
-│   ├── app/
-│   │   ├── agents/            # Specialized agents (Buyer, Seller, Reasoning, Messaging)
-│   │   ├── api/               # FastAPI REST route controllers
-│   │   ├── core/              # Auth, security, key rotation engine
-│   │   ├── db/                # SQLAlchemy session, engine, and base mixins
-│   │   ├── models/            # Enterprise database models
-│   │   ├── schemas/           # Pydantic validation schemas
-│   │   └── services/          # Core deterministic business engines
-│   │       ├── data_quality_engine.py
-│   │       ├── decision_ledger_service.py
-│   │       ├── digital_twin_simulator.py
-│   │       ├── financial_reconciliation_service.py
-│   │       ├── groq_provider.py
-│   │       ├── policy_as_code_engine.py
-│   │       ├── pricing_calculation_engine.py
-│   │       ├── risk_graph_engine.py
-│   │       ├── supplier_scorecard_engine.py
-│   │       └── workflow_engine.py
-│   ├── seed/                  # Seed scripts
-│   │   ├── seed_enterprise_demo.py
-│   │   ├── seed_real_suppliers.py
-│   │   └── seed_synthetic.py
-│   ├── tests/                 # 76-test enterprise suite
-│   │   ├── test_enterprise_expansion.py
-│   │   ├── test_enterprise_hardening.py
-│   │   ├── test_enterprise_platform.py
-│   │   ├── test_enterprise_suite.py
-│   │   └── test_phase1_to_phase8.py
-│   └── requirements.txt
-├── frontend/
-│   ├── src/
-│   │   ├── api/               # Typed API client
-│   │   ├── components/        # UI components (Header, Sidebar, Modals)
-│   │   ├── context/           # Auth and theme state
-│   │   └── views/             # Enterprise operational consoles
-│   ├── package.json
-│   └── vite.config.ts
-├── supabase/
-│   └── migrations/            # 3 PostgreSQL enterprise migrations
-├── docs/
-│   └── ENTERPRISE_GAP_AUDIT.md # 40-capability enterprise readiness audit
-└── README.md
-```
-
----
-
-## Local Setup
+## 10. Setup & Running Locally
 
 ### Prerequisites
+- Python 3.10+
+- Node.js 18+ and npm
+- Supabase PostgreSQL database connection configured in `.env`
 
-- **Python 3.10+** (with `pip` and `virtualenv`)
-- **Node.js 18+** (with `npm`)
-- **PostgreSQL 14+** (local or Supabase connection string)
+### Environment Configuration (`.env`)
+```env
+APP_NAME=Reconcile
+APP_ENV=development
+API_V1_STR=/api/v1
+DATABASE_URL=postgresql+asyncpg://<user>:<password>@<host>:5432/postgres
+DATABASE_URL_SYNC=postgresql://<user>:<password>@<host>:5432/postgres
+SUPABASE_URL=https://<project-ref>.supabase.co
+SUPABASE_ANON_KEY=<anon-key>
+SUPABASE_SERVICE_ROLE_KEY=<service-role-key>
+GROQ_KEY=<groq-api-key>
+```
 
-### 1. Clone the Repository
-
+### Starting Backend Server
 ```bash
-git clone https://github.com/vivek-rg/RECONCILE.git
-cd RECONCILE
+PYTHONPATH=backend /home/Sohan/PROJECTS/RECONCILE/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-### 2. Configure Environment
-
-Copy `.env.example` to `.env`:
-
+### Starting Frontend Server
 ```bash
-cp .env.example .env
+npm --prefix frontend run dev -- --host 127.0.0.1 --port 5173
 ```
 
----
+Access the application in your browser at `http://127.0.0.1:5173`.
 
-## Environment Variables
-
-Edit `.env` to supply database and LLM credentials:
-
-```ini
-# Database Connections
-DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/reconcile_db
-DATABASE_URL_SYNC=postgresql://postgres:postgres@localhost:5432/reconcile_db
-
-# Groq API Keys (Supports comma-separated keys for automatic failover)
-GROQ_API_KEYS=gsk_key1,gsk_key2,gsk_key3
-GROQ_MODEL=llama-3.3-70b-versatile
-
-# Security
-SECRET_KEY=enterprise-procurement-secret-key-change-in-production
-ALGORITHM=HS256
-ACCESS_TOKEN_EXPIRE_MINUTES=1440
-```
-
----
-
-## Running Backend
-
-```bash
-cd backend
-python -m venv reco
-source reco/bin/activate
-pip install -r requirements.txt
-
-# Run database migrations and seed deterministic data
-python seed/seed_enterprise_demo.py
-
-# Start FastAPI development server
-uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
-```
-
----
-
-## Running Frontend
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-The application will be accessible at `http://localhost:5173`.
-
----
-
-## Running Tests
-
-Run the complete 76-test suite using pytest:
-
-```bash
-cd backend
-source reco/bin/activate
-PYTHONPATH=. pytest tests/ -v
-```
-
-All 76 tests execute in ~4 seconds, validating:
-- Illegal state machine transition rejections
-- PO full lifecycle progression
-- Decision ledger creation and timeline explainability
-- Seller sandboxing and margin insulation
-- Adversarial prompt injection defense
-- Groq failure fallback to deterministic math
-- Floating-point financial edge cases
-- 5-tier risk dependency graph blast radius
-- Cross-tenant buyer/seller access isolation
-
----
-
-## Production Build
-
-```bash
-cd frontend
-npm run build
-```
-
-Compiles the production bundle with zero TypeScript errors into `frontend/dist`.
-
----
-
-## Demo Accounts
-
+### Demo User Accounts
 All accounts use password: `123`
 
-| Role | Email | Organization | Type |
+| Persona | Email | Organization | Access Level |
 |---|---|---|---|
-| **Buyer Lead** | `buyer@gmail.com` | Apex Mobile Technologies Inc. | Buyer |
-| **Seller 1 (RAM)** | `seller1@gmail.com` | Micronix Semiconductor Ltd. | Seller |
-| **Seller 2 (Display)** | `seller2@gmail.com` | Lumina Optronics Co. | Seller |
-| **Seller 3 (Camera)** | `seller3@gmail.com` | OptiCore Sensor Labs | Seller |
-
----
-
-## Flagship Demo
-
-1. **Buyer Persona Login**: Log in as `buyer@gmail.com`.
-2. **Component Intelligence**: Navigate to **Component Intelligence**; inspect the 16GB LPDDR5 RAM module and inventory buffers.
-3. **RFQ Broadcast**: Click **Broadcast RFQ to Seller Agents**; observe normalized quotes autonomously generated by seller agents.
-4. **MCDA & OR-Tools Optimization**: View the quotation matrix; run **OR-Tools Optimization** to generate an allocation plan.
-5. **Agent Negotiation**: Initiate negotiation on quote terms; observe automated multi-round counteroffers bounded by margin floors.
-6. **Award & Decision Ledger**: Award the quotation; review the automatically generated **Decision Ledger** entry detailing candidate trade-offs.
-7. **PO & Carrier Dispatch**: Advance the PO through state machine stages to `in_transit`.
-8. **Seller Persona Switch**: Switch to `seller1@gmail.com` in the header; verify access to private catalog, internal costs, and awarded POs, while competitor data remains inaccessible.
-9. **Scenario Simulation**: In **Scenario Simulator**, run a +15% price shock and observe deterministic volume reallocation.
-10. **Risk Graph**: In **Risk Dependency Graph**, simulate a supplier disruption to visualize the full blast radius.
-
----
-
-## AI Safety
-
-1. **Deterministic Containment**: LLMs are never granted direct write access to database records, state fields, or financial ledgers.
-2. **Sanitized Prompt Injection Defense**: Untrusted vendor messages are stripped of instruction capabilities; commercial values are parsed through deterministic extraction.
-3. **Sandbox Isolation**: Seller agents compute quotes within their own tenant environment; margin floors and cost structures are never leaked to the buyer agent.
-
----
-
-## Demo Data Disclaimer
-
-All supplier names, pricing tiers, contract records, logistics manifests, and financial transactions included in the seed scripts are synthetic approximations designed to simulate realistic enterprise procurement workflows.
-
----
-
-## Roadmap
-
-- [x] Multi-tenant buyer and seller organization architecture
-- [x] Dual-engine architecture (LLM + Google OR-Tools MILP)
-- [x] State-machine workflow engine with transition audit history
-- [x] Procurement Decision Ledger with candidate trade-off explainability
-- [x] Multi-tier risk dependency graph with blast radius modeling
-- [x] Deterministic 4-way commercial financial reconciliation
-- [x] Master data quality scanner and continuous integrity audit
-- [x] Adversarial prompt injection defense and Groq multi-key failover
-- [ ] Integration connectors for live SAP S/4HANA OData services
-- [ ] Webhook push subscriptions for external carrier tracking events
-
----
-
-## Academic Context
-
-RECONCILE builds upon foundational literature in multi-agent systems, supply chain management, and algorithmic game theory:
-- *Multi-Attribute Combinatorial Auctions for Procurement* (Bichler et al.)
-- *Mixed-Integer Linear Programming for Multi-Echelon Supply Chains* (Simchi-Levi et al.)
-- *Policy-as-Code and Formal Verification in Distributed Systems* (DeTreville et al.)
-
----
+| **Buyer Lead** | `buyer@gmail.com` | Apex Mobile Technologies Inc. | Full Buyer ERP, Sourcing, Negotiation & Policies |
+| **Seller 1 (RAM)** | `seller1@gmail.com` | Micronix Semiconductor Ltd. | Supplier Portal, Catalog, Order Fulfillment |
+| **Seller 2 (Display)** | `seller2@gmail.com` | VisionTech OLED Solutions | Supplier Portal, Active Master Supply Agreement |
+| **Seller 3 (Camera)** | `seller3@gmail.com` | OptiCore Sensor Labs | Supplier Portal, Quotations & Solicitations |

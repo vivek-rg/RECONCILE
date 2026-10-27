@@ -25,6 +25,7 @@ from app.models.enterprise import (
     NegotiationCampaign,
     Negotiation,
     NegotiationMessage,
+    NegotiationEvent,
     DecisionLedger,
     ScheduledSourcingReview,
 )
@@ -349,3 +350,186 @@ def test_scheduled_sourcing_refresh():
         assert any(r["name"] == "Quarterly AMOLED Display Market Refresh" for r in reviews)
     finally:
         db.close()
+
+
+def test_negotiation_reliability_event_persistence():
+    """Verify that all state transitions persist authoritative events in negotiation_events table."""
+    headers = get_buyer_token()
+    db: Session = SessionLocal()
+    try:
+        # Find active campaign
+        campaign = (
+            db.query(NegotiationCampaign)
+            .order_by(NegotiationCampaign.created_at.desc())
+            .first()
+        )
+        assert campaign is not None
+
+        # Query events via API endpoint
+        res = client.get(f"/api/v1/negotiation/campaigns/{campaign.id}/events", headers=headers)
+        assert res.status_code == 200, f"Get campaign events failed: {res.text}"
+        data = res.json()
+        assert "events" in data
+        events = data["events"]
+        assert len(events) >= 1
+
+        event_types = [e["event_type"] for e in events]
+        assert "CAMPAIGN_CREATED" in event_types
+
+        # Verify DB records match
+        db_events = (
+            db.query(NegotiationEvent)
+            .filter(NegotiationEvent.campaign_id == campaign.id)
+            .all()
+        )
+        assert len(db_events) == len(events)
+    finally:
+        db.close()
+
+
+def test_campaign_pause_blocks_simulation_step():
+    """Verify server-enforced pause prevents automated simulation advance, and resume unlocks it."""
+    headers = get_buyer_token()
+    db: Session = SessionLocal()
+    try:
+        # Create fresh campaign for isolation
+        display_comp = db.query(Component).filter(Component.category == "Display").first()
+        suppliers = db.query(SupplierProfile).filter(SupplierProfile.category == "Display").limit(2).all()
+        supplier_ids = [str(s.id) for s in suppliers]
+
+        create_res = client.post(
+            "/api/v1/negotiation/campaigns",
+            json={
+                "name": "Pause Gate Test Campaign",
+                "component_id": str(display_comp.id),
+                "target_quantity": 5000,
+                "target_unit_price": 40.00,
+                "destination_hub": "Chennai Logistics Park & Sriperumbudur Hub",
+                "selected_supplier_ids": supplier_ids,
+            },
+            headers=headers,
+        )
+        assert create_res.status_code == 201
+        camp_id = create_res.json()["id"]
+
+        # Approve and launch
+        app_res = client.post(f"/api/v1/negotiation/campaigns/{camp_id}/approve", headers=headers)
+        assert app_res.status_code == 200
+
+        # Pause the campaign
+        pause_res = client.post(
+            f"/api/v1/negotiation/campaigns/{camp_id}/pause",
+            json={"reason": "Testing pause enforcement"},
+            headers=headers,
+        )
+        assert pause_res.status_code == 200
+        assert pause_res.json()["is_paused"] is True
+
+        # Attempt to step simulation -> MUST fail with 400
+        step_res = client.post(f"/api/v1/negotiation/campaigns/{camp_id}/step-simulation", headers=headers)
+        assert step_res.status_code == 400, "Simulation step must be blocked when campaign is paused"
+        assert "paused" in step_res.json()["detail"].lower()
+
+        # Resume the campaign
+        resume_res = client.post(f"/api/v1/negotiation/campaigns/{camp_id}/resume", headers=headers)
+        assert resume_res.status_code == 200
+        assert resume_res.json()["is_paused"] is False
+
+        # Attempt step again -> MUST succeed
+        step_res2 = client.post(f"/api/v1/negotiation/campaigns/{camp_id}/step-simulation", headers=headers)
+        assert step_res2.status_code == 200
+        assert step_res2.json()["round_advanced"] is True
+    finally:
+        db.close()
+
+
+def test_single_session_step_and_pause_resume():
+    """Verify individual supplier negotiation sessions can be stepped and paused independently."""
+    headers = get_buyer_token()
+    db: Session = SessionLocal()
+    try:
+        neg = (
+            db.query(Negotiation)
+            .filter(Negotiation.status == "active")
+            .order_by(Negotiation.created_at.desc())
+            .first()
+        )
+        assert neg is not None
+        neg_id = str(neg.id)
+
+        # Pause single session
+        pause_res = client.post(
+            f"/api/v1/negotiation/sessions/{neg_id}/pause",
+            json={"reason": "Pausing specific supplier for manual check"},
+            headers=headers,
+        )
+        assert pause_res.status_code == 200
+        assert pause_res.json()["is_paused"] is True
+
+        # Resume single session
+        resume_res = client.post(f"/api/v1/negotiation/sessions/{neg_id}/resume", headers=headers)
+        assert resume_res.status_code == 200
+        assert resume_res.json()["is_paused"] is False
+
+        # Step single session independently
+        initial_round = neg.current_round
+        step_res = client.post(f"/api/v1/negotiation/sessions/{neg_id}/step", headers=headers)
+        assert step_res.status_code == 200
+        assert step_res.json()["round_number"] == initial_round + 1
+        assert "supplier_offered_price" in step_res.json()
+
+        # Query session events
+        ev_res = client.get(f"/api/v1/negotiation/sessions/{neg_id}/events", headers=headers)
+        assert ev_res.status_code == 200
+        events = ev_res.json()["events"]
+        assert len(events) >= 1
+    finally:
+        db.close()
+
+
+def test_manual_clarification_and_keep_paused():
+    """Verify buyer can send a clarification request or counteroffer with keep_paused option."""
+    headers = get_buyer_token()
+    db: Session = SessionLocal()
+    try:
+        neg = (
+            db.query(Negotiation)
+            .filter(Negotiation.status == "active")
+            .order_by(Negotiation.created_at.desc())
+            .first()
+        )
+        assert neg is not None
+        neg_id = str(neg.id)
+
+        # 1. Clarification Request
+        clar_res = client.post(
+            f"/api/v1/negotiation/sessions/{neg_id}/counter",
+            json={
+                "action": "clarification",
+                "message_text": "Please confirm ISO 14001 environmental certification and lead time guarantee.",
+            },
+            headers=headers,
+        )
+        assert clar_res.status_code == 200
+        clar_data = clar_res.json()
+        assert "supplier_message" in clar_data
+        assert "ISO" in clar_data["supplier_message"] or "compliance" in clar_data["supplier_message"].lower()
+
+        # 2. Counteroffer with keep_paused
+        counter_res = client.post(
+            f"/api/v1/negotiation/sessions/{neg_id}/counter",
+            json={
+                "action": "counter",
+                "counter_price": round(neg.current_offered_price * 0.98, 2),
+                "resume_option": "keep_paused",
+                "message_text": "Manual counter with automation paused.",
+            },
+            headers=headers,
+        )
+        assert counter_res.status_code == 200
+        data = counter_res.json()
+        assert data["is_paused"] is True
+        assert data["status"] == "paused"
+    finally:
+        db.close()
+

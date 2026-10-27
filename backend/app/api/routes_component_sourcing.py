@@ -18,6 +18,7 @@ from datetime import datetime, timezone, timedelta
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
+from sqlalchemy import desc
 
 from app.db.session import get_sync_db
 from app.models.enterprise import (
@@ -29,6 +30,8 @@ from app.models.enterprise import (
     BuyerShortlist,
     SourcingReport,
     AuditEvent,
+    EnterpriseContract,
+    EnterprisePurchaseOrder,
 )
 from app.api.routes_auth import get_current_user, EnterpriseUser
 from app.services.pricing_calculation_engine import PricingCalculationEngine, LandedCostBreakdown
@@ -676,6 +679,194 @@ def get_supplier_product_detail(
     }
 
 
+@router.get("/components/{component_id}/commercial-layers")
+def get_component_commercial_layers(
+    component_id: str,
+    destination_hub: str = Query(default="Bengaluru Electronics Manufacturing Hub (Foxconn-Apple Corridor)"),
+    quantity: float = Query(default=50000.0, ge=1.0),
+    db: Session = Depends(get_sync_db),
+    current_user: EnterpriseUser = Depends(get_current_user),
+):
+    """
+    Returns the 3 distinct commercial layers for Component Sourcing:
+    1. Existing Business Relationship (Contracted Supplier, PO history, contracted price, remaining commitment)
+    2. Current Market Comparison (All qualified alternative suppliers with landed cost in INR)
+    3. Recommendation (Baseline comparison savings or premium)
+    """
+    comp = db.query(Component).filter(Component.id == component_id).first()
+    if not comp:
+        raise HTTPException(status_code=404, detail="Component not found")
+
+    current_org = db.query(Organization).filter(Organization.id == current_user.organization_id).first()
+    hub = resolve_destination(destination_hub, current_org)
+
+    # Layer 1: Existing Business Relationship
+    contract = (
+        db.query(EnterpriseContract)
+        .filter(
+            EnterpriseContract.buyer_org_id == current_user.organization_id,
+            EnterpriseContract.component_id == comp.id,
+            EnterpriseContract.status.in_(["active", "expiring_soon"]),
+        )
+        .first()
+    )
+
+    layer1_contract = None
+    baseline_price = comp.target_unit_price
+    baseline_type = "target_unit_price"
+    baseline_supplier = "Target Baseline"
+
+    if contract:
+        supp = db.query(SupplierProfile).filter(SupplierProfile.id == contract.supplier_profile_id).first()
+        supp_name = supp.name if supp else "Contracted Partner"
+        baseline_price = contract.contracted_unit_price
+        baseline_type = "contracted_price"
+        baseline_supplier = supp_name
+        layer1_contract = {
+            "contract_id": str(contract.id),
+            "contract_number": contract.contract_number,
+            "title": contract.title,
+            "supplier_id": str(contract.supplier_profile_id),
+            "supplier_name": supp_name,
+            "contracted_unit_price": contract.contracted_unit_price,
+            "volume_commitment": contract.volume_commitment,
+            "fulfilled_volume": contract.fulfilled_volume,
+            "remaining_volume": max(0.0, contract.volume_commitment - contract.fulfilled_volume),
+            "discount_percent": contract.discount_percent,
+            "payment_terms": contract.payment_terms,
+            "delivery_terms": contract.delivery_terms,
+            "status": contract.status,
+            "start_date": contract.start_date.strftime("%d %b %Y") if contract.start_date else None,
+            "end_date": contract.end_date.strftime("%d %b %Y") if contract.end_date else None,
+        }
+
+    # Purchase Orders summary
+    pos = (
+        db.query(EnterprisePurchaseOrder)
+        .filter(
+            EnterprisePurchaseOrder.buyer_org_id == current_user.organization_id,
+            EnterprisePurchaseOrder.component_id == comp.id,
+        )
+        .order_by(desc(EnterprisePurchaseOrder.created_at))
+        .all()
+    )
+    po_summary = {
+        "total_pos_count": len(pos),
+        "total_quantity_ordered": sum(p.quantity for p in pos),
+        "total_spend_inr": sum(p.total_amount for p in pos),
+        "historical_prices": list(dict.fromkeys(p.unit_price for p in pos)),
+    }
+
+    # Layer 2: Current Market Comparison
+    catalog_items = (
+        db.query(SupplierCatalogItem, SupplierProfile)
+        .join(SupplierProfile, SupplierCatalogItem.supplier_profile_id == SupplierProfile.id)
+        .filter(
+            SupplierCatalogItem.component_id == comp.id,
+            SupplierCatalogItem.is_active == True,
+            SupplierProfile.status == "active",
+        )
+        .all()
+    )
+
+    market_comparisons = []
+    prices = []
+    for ci, sp in catalog_items:
+        logistics = IndianLogisticsService.estimate_logistics(
+            origin_city=sp.city or "Sriperumbudur",
+            origin_state=sp.state or "Tamil Nadu",
+            origin_lat=sp.lat,
+            origin_lng=sp.lng,
+            destination_name=hub["name"],
+            destination_city=hub.get("city", "Bengaluru"),
+            destination_state=hub.get("state", "Karnataka"),
+            destination_lat=hub["lat"],
+            destination_lng=hub["lng"],
+            base_production_days=ci.lead_time_days,
+            stock_on_hand=ci.stock_on_hand,
+            requested_quantity=quantity,
+            base_unit_price=ci.unit_price,
+            base_logistics_rate_per_unit=ci.logistics_cost_per_unit,
+            origin_pin_code=sp.pin_code,
+            destination_pin_code=hub.get("pin_code"),
+        )
+        landed = PricingCalculationEngine.calculate_landed_cost(
+            quantity=quantity,
+            base_unit_price=ci.unit_price,
+            volume_tiers=ci.volume_tiers_json or [],
+            discount_percent=0.0,
+            logistics_per_unit=logistics.unit_freight_inr,
+            packaging_per_unit=ci.packaging_cost_per_unit,
+            insurance_per_unit=logistics.unit_insurance_inr,
+            tax_rate_percent=ci.tax_rate_percent,
+            currency=ci.currency,
+        )
+        eff_unit = landed.effective_landed_unit_cost
+        prices.append(eff_unit)
+        diff_vs_baseline = round(baseline_price - eff_unit, 2)
+        market_comparisons.append({
+            "supplier_id": str(sp.id),
+            "supplier_name": sp.name,
+            "tier": sp.tier,
+            "origin_location": f"{sp.city}, {sp.state}" if sp.city and sp.state else sp.location,
+            "catalog_unit_price": ci.unit_price,
+            "estimated_freight_inr": logistics.unit_freight_inr,
+            "effective_landed_unit_cost": eff_unit,
+            "lead_time_days": ci.lead_time_days,
+            "estimated_transit_days": logistics.lead_time_breakdown.estimated_transit_days,
+            "total_delivery_days": ci.lead_time_days + logistics.lead_time_breakdown.estimated_transit_days,
+            "min_order_qty": ci.min_order_qty,
+            "monthly_capacity": ci.monthly_capacity,
+            "reliability_percent": round(sp.reliability_score * 100, 1),
+            "quality_rating": round(sp.quality_rating, 1),
+            "price_difference_vs_baseline": diff_vs_baseline,
+            "is_savings": diff_vs_baseline > 0,
+        })
+
+    market_comparisons.sort(key=lambda x: x["effective_landed_unit_cost"])
+
+    # Layer 3: Recommendation & Baseline Analysis
+    best_market_price = min(prices) if prices else baseline_price
+    max_market_price = max(prices) if prices else baseline_price
+    avg_market_price = round(sum(prices) / len(prices), 2) if prices else baseline_price
+
+    max_potential_savings_per_unit = round(baseline_price - best_market_price, 2)
+    max_potential_total_savings = round(max_potential_savings_per_unit * quantity, 2)
+
+    return {
+        "status": "ok",
+        "component": {
+            "id": str(comp.id),
+            "name": comp.name,
+            "sku": comp.sku,
+            "category": comp.category,
+            "target_unit_price": comp.target_unit_price,
+            "monthly_demand": comp.monthly_demand,
+        },
+        "destination_hub": hub["name"],
+        "layer_1_existing_relationship": {
+            "has_contract": layer1_contract is not None,
+            "contract": layer1_contract,
+            "purchase_orders_summary": po_summary,
+        },
+        "layer_2_market_comparison": {
+            "total_qualified_suppliers": len(market_comparisons),
+            "suppliers": market_comparisons,
+        },
+        "layer_3_recommendation_baseline": {
+            "baseline_unit_price": baseline_price,
+            "baseline_type": baseline_type,
+            "baseline_supplier": baseline_supplier,
+            "best_market_landed_price": best_market_price,
+            "average_market_landed_price": avg_market_price,
+            "highest_market_landed_price": max_market_price,
+            "max_potential_savings_per_unit": max_potential_savings_per_unit,
+            "max_potential_total_savings": max_potential_total_savings,
+            "is_favorable": max_potential_savings_per_unit > 0,
+        },
+    }
+
+
 @router.post("/recommend")
 def generate_top_recommendations(
     req: SourcingRecommendRequest,
@@ -883,9 +1074,63 @@ def generate_top_recommendations(
     evaluated_rankings.sort(key=lambda x: x["scores"]["composite_score"], reverse=True)
     top_rankings = evaluated_rankings[: req.top_k]
 
-    # Assign rank numbers
+    # Lookup authoritative active contract for baseline comparison
+    active_contract = (
+        db.query(EnterpriseContract)
+        .filter(
+            EnterpriseContract.buyer_org_id == current_user.organization_id,
+            EnterpriseContract.component_id == comp.id,
+            EnterpriseContract.status.in_(["active", "expiring_soon"]),
+        )
+        .first()
+    )
+    contract_info = None
+    baseline_unit_price = comp.target_unit_price
+    baseline_type = "target_unit_price"
+    baseline_supplier = "None (Target Baseline)"
+
+    if active_contract:
+        c_supp = db.query(SupplierProfile).filter(SupplierProfile.id == active_contract.supplier_profile_id).first()
+        supp_name = c_supp.name if c_supp else "Contracted Partner"
+        baseline_unit_price = active_contract.contracted_unit_price
+        baseline_type = "contracted_price"
+        baseline_supplier = supp_name
+        contract_info = {
+            "contract_id": str(active_contract.id),
+            "contract_number": active_contract.contract_number,
+            "title": active_contract.title,
+            "supplier_id": str(active_contract.supplier_profile_id),
+            "supplier_name": supp_name,
+            "contracted_unit_price": active_contract.contracted_unit_price,
+            "volume_commitment": active_contract.volume_commitment,
+            "fulfilled_volume": active_contract.fulfilled_volume,
+            "remaining_volume": max(0.0, active_contract.volume_commitment - active_contract.fulfilled_volume),
+            "discount_percent": active_contract.discount_percent,
+            "status": active_contract.status,
+            "payment_terms": active_contract.payment_terms,
+            "delivery_terms": active_contract.delivery_terms,
+            "start_date": active_contract.start_date.strftime("%d %b %Y") if active_contract.start_date else None,
+            "end_date": active_contract.end_date.strftime("%d %b %Y") if active_contract.end_date else None,
+        }
+
+    # Assign rank numbers and compute comparative baseline savings/premiums
     for i, rank_item in enumerate(top_rankings):
         rank_item["rank"] = i + 1
+        eff_landed = rank_item["landed_cost"]["effective_landed_unit_cost"]
+        diff_per_unit = round(baseline_unit_price - eff_landed, 2)
+        total_diff = round(diff_per_unit * req.quantity, 2)
+        pct_diff = round((diff_per_unit / baseline_unit_price) * 100, 2) if baseline_unit_price > 0 else 0.0
+        is_savings = diff_per_unit > 0
+        rank_item["commercial_comparison"] = {
+            "baseline_price": baseline_unit_price,
+            "baseline_type": baseline_type,
+            "baseline_supplier": baseline_supplier,
+            "unit_difference": diff_per_unit,
+            "total_difference": total_diff,
+            "percentage_difference": pct_diff,
+            "is_savings": is_savings,
+            "comparison_label": f"₹{abs(diff_per_unit):.2f} / unit {'savings' if is_savings else 'premium'} vs {baseline_type} ({baseline_supplier})",
+        }
 
     # ---------------- STAGE D: Grounded Natural Language Explanation ----------------
     winner = top_rankings[0]
@@ -1004,6 +1249,7 @@ Top Recommended Suppliers:
             "disqualified_count": len(exclusion_log),
             "disqualification_log": exclusion_log,
         },
+        "existing_contract": contract_info,
         "grounded_ai_explanation": explanation,
         "recommendations": top_rankings,
     }

@@ -438,6 +438,29 @@ class NegotiationMessage(Base, UUIDMixin):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
+class NegotiationEvent(Base, UUIDMixin):
+    """Authoritative persisted event representing actual actions in the negotiation workflow."""
+    __tablename__ = "negotiation_events"
+
+    campaign_id: Mapped[str] = mapped_column(
+        Uuid(as_uuid=False), ForeignKey("negotiation_campaigns.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    negotiation_id: Mapped[Optional[str]] = mapped_column(
+        Uuid(as_uuid=False), ForeignKey("negotiations.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    organization_id: Mapped[str] = mapped_column(
+        Uuid(as_uuid=False), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    event_type: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    actor: Mapped[str] = mapped_column(String(255), nullable=False)
+    actor_type: Mapped[str] = mapped_column(String(50), nullable=False)  # 'buyer_agent' | 'seller_agent' | 'buyer_user' | 'seller_user' | 'system'
+    round_number: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    payload_json: Mapped[Dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
+    policy_check_json: Mapped[Dict[str, Any]] = mapped_column(JSON_TYPE, default=dict)
+    is_simulated: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
 class EnterprisePurchaseOrder(Base, UUIDMixin, TimestampMixin):
     """Legally binding B2B purchase order with governance approval status."""
     __tablename__ = "enterprise_purchase_orders"

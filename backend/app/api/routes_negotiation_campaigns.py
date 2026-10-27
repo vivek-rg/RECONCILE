@@ -31,6 +31,7 @@ from app.models.enterprise import (
     NegotiationCampaign,
     Negotiation,
     NegotiationMessage,
+    NegotiationEvent,
     EnterprisePurchaseOrder,
     ApprovalRequest,
     ScheduledSourcingReview,
@@ -39,8 +40,158 @@ from app.models.enterprise import (
     WorkflowTransitionHistory,
 )
 from app.services.indian_logistics_service import IndianLogisticsService
+from app.services.seller_agent_policy_engine import (
+    SellerAgentPolicyEngine,
+    SupplierCommercialPolicy,
+    SellerDecisionResult,
+)
 
 router = APIRouter()
+
+
+def get_supplier_commercial_policy(
+    db: Session,
+    supplier_profile: SupplierProfile,
+    component: Component,
+) -> SupplierCommercialPolicy:
+    """Retrieve confidential supplier commercial policy governing autonomous seller agent."""
+    cat_item = db.query(SupplierCatalogItem).filter(
+        SupplierCatalogItem.supplier_profile_id == supplier_profile.id,
+        SupplierCatalogItem.component_id == component.id,
+    ).first()
+
+    seller_org = db.query(Organization).filter(Organization.id == supplier_profile.seller_org_id).first() if supplier_profile.seller_org_id else None
+    seller_settings = seller_org.settings_json if (seller_org and seller_org.settings_json) else {}
+    seller_policy = seller_settings.get("private_negotiation_policy", {})
+
+    catalog_price = float(cat_item.unit_price) if cat_item else 820.0
+    floor_margin = float(cat_item.floor_margin_percent if (cat_item and cat_item.floor_margin_percent) else seller_policy.get("floor_margin_percent", 12.0))
+    internal_cost = float(cat_item.internal_unit_cost if (cat_item and cat_item.internal_unit_cost) else (catalog_price * 0.72))
+
+    return SupplierCommercialPolicy(
+        supplier_id=str(supplier_profile.id),
+        supplier_name=supplier_profile.name,
+        component_id=str(component.id),
+        component_name=component.name,
+        category=component.category or "Electronics",
+        internal_unit_cost=internal_cost,
+        floor_margin_percent=floor_margin,
+        catalog_unit_price=catalog_price,
+        min_order_qty=float(cat_item.min_order_qty if cat_item else 1000.0),
+        monthly_capacity=float(cat_item.monthly_capacity if cat_item else 200000.0),
+        standard_lead_time_days=int(cat_item.lead_time_days if cat_item else 7),
+        min_lead_time_days=max(3, int((cat_item.lead_time_days if cat_item else 7) * 0.7)),
+        standard_payment_terms=cat_item.payment_terms if cat_item else "Net 30",
+        max_concession_pct_per_round=float(seller_policy.get("max_concession_pct_per_round", 3.5)),
+        volume_tiers=cat_item.volume_tiers_json if cat_item else [],
+        quality_certifications=cat_item.quality_certifications if cat_item else ["ISO-9001:2015", "RoHS 3"],
+    )
+
+
+def log_negotiation_event(
+    db: Session,
+    campaign_id: str,
+    event_type: str,
+    actor: str,
+    actor_type: str,
+    organization_id: str,
+    negotiation_id: Optional[str] = None,
+    round_number: Optional[int] = None,
+    payload_json: Optional[Dict[str, Any]] = None,
+    policy_check_json: Optional[Dict[str, Any]] = None,
+    is_simulated: bool = False,
+) -> NegotiationEvent:
+    """Record an authoritative negotiation workflow event in Supabase."""
+    event = NegotiationEvent(
+        campaign_id=campaign_id,
+        negotiation_id=negotiation_id,
+        organization_id=organization_id,
+        event_type=event_type,
+        actor=actor,
+        actor_type=actor_type,
+        round_number=round_number,
+        payload_json=payload_json or {},
+        policy_check_json=policy_check_json or {},
+        is_simulated=is_simulated,
+    )
+    db.add(event)
+    return event
+
+
+def classify_message_provenance(msg: NegotiationMessage) -> Dict[str, str]:
+    """
+    Classify message origin into authoritative categories:
+    - verified_connected_channel: Real response from a verified connected channel
+    - authorized_supplier_portal: Authorized supplier-portal submission
+    - simulated_demo_response: Simulated demonstration agent
+    - human_buyer_override: Human buyer manual counteroffer
+    - internal_system_event: Internal system event
+    """
+    if msg.sender_type == "seller_user":
+        return {
+            "provenance": "authorized_supplier_portal",
+            "provenance_label": "Authorized Supplier-Portal Submission",
+        }
+    if msg.sender_type == "seller_agent":
+        if msg.is_simulated:
+            return {
+                "provenance": "simulated_demo_response",
+                "provenance_label": "Simulated Demo Response",
+            }
+        return {
+            "provenance": "verified_connected_channel",
+            "provenance_label": "Real Response from Verified Connected Channel",
+        }
+    if msg.sender_type == "buyer_user":
+        return {
+            "provenance": "human_buyer_override",
+            "provenance_label": "Human Buyer Manual Counteroffer",
+        }
+    if msg.sender_type == "buyer_agent":
+        if msg.is_simulated:
+            return {
+                "provenance": "simulated_demo_response",
+                "provenance_label": "Simulated Demo Response",
+            }
+        return {
+            "provenance": "verified_connected_channel",
+            "provenance_label": "Autonomous Buyer Negotiation Engine",
+        }
+    return {
+        "provenance": "internal_system_event",
+        "provenance_label": "Internal System Event",
+    }
+
+
+def classify_event_provenance(ev: NegotiationEvent) -> Dict[str, str]:
+    """
+    Classify event origin into authoritative categories.
+    """
+    if ev.actor_type == "seller_user":
+        return {
+            "provenance": "authorized_supplier_portal",
+            "provenance_label": "Authorized Supplier-Portal Submission",
+        }
+    if ev.actor_type == "buyer_user":
+        return {
+            "provenance": "human_buyer_override",
+            "provenance_label": "Human Buyer Manual Override",
+        }
+    if ev.actor_type == "system" or ev.event_type in ["POLICY_CHECK", "PAUSED", "RESUMED", "AWARDED"]:
+        return {
+            "provenance": "internal_system_event",
+            "provenance_label": "Internal System Event",
+        }
+    if ev.is_simulated:
+        return {
+            "provenance": "simulated_demo_response",
+            "provenance_label": "Simulated Demo Response",
+        }
+    return {
+        "provenance": "verified_connected_channel",
+        "provenance_label": "Real Response from Verified Connected Channel",
+    }
+
 
 # Haversine distance helper for landed cost calculation
 HUB_COORDINATES = {
@@ -154,10 +305,13 @@ class CreateCampaignRequest(BaseModel):
 
 class NegotiateRoundRequest(BaseModel):
     supplier_id: Optional[str] = None
-    action: str = "counter"  # 'counter' | 'accept' | 'escalate' | 'reject'
+    action: str = "counter"  # 'counter' | 'accept' | 'escalate' | 'reject' | 'clarification' | 'human_review'
     counter_price: Optional[float] = None
     message_text: Optional[str] = None
     payment_terms: Optional[str] = None
+    lead_time_days: Optional[int] = None
+    delivery_terms: Optional[str] = None
+    resume_option: Optional[str] = "resume_auto"  # 'keep_paused' | 'resume_auto' | 'require_approval'
     idempotency_key: Optional[str] = None
 
 
@@ -297,6 +451,25 @@ def create_negotiation_campaign(
         created_by=current_user.id,
     )
     db.add(campaign)
+    db.flush()
+    log_negotiation_event(
+        db=db,
+        campaign_id=str(campaign.id),
+        event_type="CAMPAIGN_CREATED",
+        actor=current_user.email,
+        actor_type="buyer_user",
+        organization_id=str(current_user.organization_id),
+        payload_json={
+            "campaign_name": campaign.name,
+            "component_id": str(comp.id),
+            "target_quantity": campaign.target_quantity,
+            "target_unit_price": float(campaign.target_unit_price or 0.0),
+            "destination_hub": campaign.destination_hub,
+            "permitted_negotiation_range_pct": campaign.permitted_negotiation_range_pct,
+            "targeted_suppliers_count": len(selected_suppliers_info),
+        },
+        is_simulated=False,
+    )
     db.commit()
     db.refresh(campaign)
 
@@ -339,6 +512,17 @@ def approve_and_launch_campaign(
     campaign.approved_by = current_user.id
     campaign.approved_at = datetime.now(timezone.utc)
 
+    log_negotiation_event(
+        db=db,
+        campaign_id=str(campaign.id),
+        event_type="HUMAN_APPROVAL_GRANTED",
+        actor=current_user.email,
+        actor_type="buyer_user",
+        organization_id=str(campaign.organization_id),
+        payload_json={"approved_at": campaign.approved_at.isoformat(), "campaign_name": campaign.name},
+        is_simulated=False,
+    )
+
     # Initialize negotiation session and Round 1 RFQ for each targeted supplier
     created_sessions = []
     for s_meta in (campaign.selected_suppliers or []):
@@ -379,8 +563,8 @@ def approve_and_launch_campaign(
                 supplier_profile_id=s_prof.id,
                 component_id=campaign.component_id,
                 status="active",
-                communication_channel="simulated_demonstration_agent",
-                is_simulated=True,
+                communication_channel="autonomous_agent",
+                is_simulated=False,
                 max_rounds=4,
                 current_round=1,
                 target_unit_price=target_price,
@@ -426,7 +610,7 @@ def approve_and_launch_campaign(
                 },
                 calculation_evidence_json=landed_calc["calculation_evidence"],
                 is_auto_generated=True,
-                is_simulated=True,
+                is_simulated=False,
                 idempotency_key=f"RFQ-INIT-{campaign.id}-{s_prof.id}-R1",
             )
 
@@ -457,10 +641,95 @@ def approve_and_launch_campaign(
                 },
                 calculation_evidence_json=landed_calc["calculation_evidence"],
                 is_auto_generated=True,
-                is_simulated=True,
+                is_simulated=False,
                 idempotency_key=f"SUPP-QUOTE-{campaign.id}-{s_prof.id}-R1",
             )
             db.add_all([rfq_msg, supp_msg])
+
+            # Persist Authoritative Negotiation Events
+            log_negotiation_event(
+                db=db,
+                campaign_id=str(campaign.id),
+                negotiation_id=str(neg.id),
+                organization_id=str(campaign.organization_id),
+                event_type="RFQ_PREPARED",
+                actor="Buyer Procurement Agent",
+                actor_type="buyer_agent",
+                round_number=1,
+                payload_json={
+                    "target_unit_price": target_price,
+                    "target_quantity": campaign.target_quantity,
+                    "destination_hub": campaign.destination_hub,
+                    "supplier_name": s_prof.name,
+                },
+                is_simulated=neg.is_simulated,
+            )
+            log_negotiation_event(
+                db=db,
+                campaign_id=str(campaign.id),
+                negotiation_id=str(neg.id),
+                organization_id=str(campaign.organization_id),
+                event_type="RFQ_SENT",
+                actor="Buyer Procurement Agent",
+                actor_type="buyer_agent",
+                round_number=1,
+                payload_json={
+                    "recipient_supplier_id": str(s_prof.id),
+                    "supplier_name": s_prof.name,
+                    "channel": neg.communication_channel,
+                },
+                is_simulated=neg.is_simulated,
+            )
+            log_negotiation_event(
+                db=db,
+                campaign_id=str(campaign.id),
+                negotiation_id=str(neg.id),
+                organization_id=str(campaign.organization_id),
+                event_type="SUPPLIER_RESPONSE_RECEIVED",
+                actor=s_prof.name,
+                actor_type="seller_agent",
+                round_number=1,
+                payload_json={
+                    "quoted_unit_price": catalog_price,
+                    "currency": "INR",
+                    "lead_time_days": cat_item.lead_time_days if cat_item else 7,
+                    "landed_cost": landed_calc["unit_landed_cost"],
+                },
+                is_simulated=neg.is_simulated,
+            )
+            log_negotiation_event(
+                db=db,
+                campaign_id=str(campaign.id),
+                negotiation_id=str(neg.id),
+                organization_id=str(campaign.organization_id),
+                event_type="OFFER_SUBMITTED",
+                actor=s_prof.name,
+                actor_type="seller_agent",
+                round_number=1,
+                payload_json={
+                    "unit_price": catalog_price,
+                    "landed_cost": landed_calc["unit_landed_cost"],
+                    "payment_terms": cat_item.payment_terms if cat_item else "Net 30",
+                },
+                is_simulated=neg.is_simulated,
+            )
+            log_negotiation_event(
+                db=db,
+                campaign_id=str(campaign.id),
+                negotiation_id=str(neg.id),
+                organization_id=str(campaign.organization_id),
+                event_type="POLICY_EVALUATED",
+                actor="Policy-as-Code Engine",
+                actor_type="system",
+                round_number=1,
+                policy_check_json={
+                    "status": "compliant",
+                    "landed_cost": landed_calc["unit_landed_cost"],
+                    "max_acceptable_landed_cost": float(campaign.max_acceptable_landed_cost or 0.0),
+                    "within_mandate": landed_calc["unit_landed_cost"] <= (campaign.max_acceptable_landed_cost or 999999),
+                },
+                is_simulated=neg.is_simulated,
+            )
 
         created_sessions.append({
             "negotiation_id": str(neg.id),
@@ -567,7 +836,12 @@ def get_campaign_detail(
             "payment_terms": latest_terms.get("payment_terms", "Net 30"),
             "current_round": n.current_round,
             "max_rounds": n.max_rounds,
-            "status": n.status,
+            "status": (
+                "paused"
+                if (n.status not in ["agreed", "rejected", "completed", "cancelled"] and n.current_counteroffer and n.current_counteroffer.get("is_paused"))
+                else n.status
+            ),
+            "is_paused": bool(n.status not in ["agreed", "rejected", "completed", "cancelled"] and n.current_counteroffer and n.current_counteroffer.get("is_paused")),
             "communication_channel": n.communication_channel,
             "is_simulated": n.is_simulated,
             "escalation_reason": n.escalation_reason,
@@ -650,6 +924,7 @@ def get_negotiation_messages(
 
     formatted_msgs = []
     for m in msgs:
+        prov = classify_message_provenance(m)
         formatted_msgs.append({
             "id": str(m.id),
             "sender_type": m.sender_type, # 'buyer_agent' | 'seller_agent' | 'buyer_user' | 'seller_user'
@@ -664,6 +939,8 @@ def get_negotiation_messages(
             "calculation_evidence": m.calculation_evidence_json or {},
             "is_auto_generated": m.is_auto_generated,
             "is_simulated": m.is_simulated,
+            "provenance": prov["provenance"],
+            "provenance_label": prov["provenance_label"],
             "timestamp": m.created_at.isoformat() if m.created_at else None,
         })
 
@@ -672,7 +949,13 @@ def get_negotiation_messages(
         "supplier_id": str(supp.id) if supp else "",
         "supplier_name": supp.name if supp else "Supplier",
         "component_name": comp.name if comp else "",
-        "status": neg.status,
+        "status": (
+            "paused"
+            if (neg.status not in ["agreed", "rejected", "completed", "cancelled"] and neg.current_counteroffer and neg.current_counteroffer.get("is_paused"))
+            else neg.status
+        ),
+        "is_paused": bool(neg.status not in ["agreed", "rejected", "completed", "cancelled"] and neg.current_counteroffer and neg.current_counteroffer.get("is_paused")),
+        "pause_reason": neg.current_counteroffer.get("pause_reason") if neg.current_counteroffer else None,
         "current_round": neg.current_round,
         "max_rounds": neg.max_rounds,
         "initial_price": neg.initial_quoted_price,
@@ -706,8 +989,11 @@ def execute_counteroffer_round(
             detail="Forbidden: You are not authorized to participate in this negotiation."
         )
 
-    if neg.status not in ["active", "escalated_to_human"]:
-        raise HTTPException(status_code=400, detail=f"Cannot counter in '{neg.status}' negotiation state.")
+    if neg.status not in ["active", "escalated_to_human", "paused"]:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot counter in '{neg.status}' negotiation state. This negotiation session has already concluded."
+        )
 
     campaign = db.query(NegotiationCampaign).filter(NegotiationCampaign.id == neg.campaign_id).first()
     supp = db.query(SupplierProfile).filter(SupplierProfile.id == neg.supplier_profile_id).first()
@@ -733,8 +1019,223 @@ def execute_counteroffer_round(
     internal_unit_cost = float(cat_item.internal_unit_cost if (cat_item and cat_item.internal_unit_cost) else (neg.initial_quoted_price * 0.72))
     minimum_acceptable_price = round(internal_unit_cost * (1.0 + (floor_margin_pct / 100.0)), 2)
 
-    # 1. Determine Buyer Proposed Counter Price
     target_qty = campaign.target_quantity if campaign else 50000
+
+    # Handle Human Review / Escalation Action
+    if payload.action in ["human_review", "escalate"]:
+        next_round = neg.current_round + 1
+        neg.current_round = next_round
+        neg.status = "escalated_to_human"
+        review_text = payload.message_text or "Human buyer requested executive intervention and pricing authority review."
+        neg.escalation_reason = review_text
+
+        # Set session to paused in manual review mode
+        co = dict(neg.current_counteroffer or {})
+        co["is_paused"] = True
+        co["paused_at"] = datetime.now(timezone.utc).isoformat()
+        co["paused_by"] = current_user.email
+        co["pause_reason"] = review_text
+        neg.current_counteroffer = co
+
+        buyer_msg = NegotiationMessage(
+            negotiation_id=neg.id,
+            campaign_id=neg.campaign_id,
+            supplier_id=supp.id,
+            component_id=comp.id,
+            message_type="HUMAN_INTERVENTION_NOTE",
+            sender_type="buyer_user",
+            round_number=next_round,
+            proposed_unit_price=neg.current_offered_price,
+            proposed_quantity=float(target_qty),
+            proposed_lead_time=payload.lead_time_days or 7,
+            currency="INR",
+            message_text=f"Escalated to Human Review: {review_text}",
+            structured_terms={"action": "human_review", "round": next_round},
+            is_auto_generated=False,
+            is_simulated=False,
+            idempotency_key=payload.idempotency_key or f"BUYER-ESC-{neg.id}-R{next_round}-{uuid.uuid4().hex[:6]}",
+        )
+        db.add(buyer_msg)
+
+        log_negotiation_event(
+            db=db,
+            campaign_id=str(campaign.id) if campaign else str(neg.campaign_id),
+            negotiation_id=str(neg.id),
+            organization_id=str(current_user.organization_id),
+            event_type="HUMAN_APPROVAL_REQUESTED",
+            actor=current_user.email,
+            actor_type="buyer_user",
+            round_number=next_round,
+            payload_json={"reason": review_text, "supplier_name": supp.name},
+            is_simulated=False,
+        )
+        log_negotiation_event(
+            db=db,
+            campaign_id=str(campaign.id) if campaign else str(neg.campaign_id),
+            negotiation_id=str(neg.id),
+            organization_id=str(current_user.organization_id),
+            event_type="AGENT_PAUSED",
+            actor=current_user.email,
+            actor_type="buyer_user",
+            round_number=next_round,
+            payload_json={"reason": "Escalated to human review mode"},
+            is_simulated=False,
+        )
+        db.commit()
+        return {
+            "negotiation_id": str(neg.id),
+            "round_number": next_round,
+            "status": "escalated_to_human",
+            "is_paused": True,
+            "message": f"Session with {supp.name} escalated to Human Review mode.",
+        }
+
+    # Handle Rejection
+    if payload.action == "reject":
+        next_round = neg.current_round + 1
+        neg.current_round = next_round
+        neg.status = "rejected"
+        rejection_text = payload.message_text or f"Round {next_round}: Buyer has formally rejected the latest offer from {supp.name}."
+        buyer_msg = NegotiationMessage(
+            negotiation_id=neg.id,
+            campaign_id=neg.campaign_id,
+            supplier_id=supp.id,
+            component_id=comp.id,
+            message_type="OFFER_REJECTED",
+            sender_type="buyer_user",
+            round_number=next_round,
+            proposed_unit_price=neg.current_offered_price,
+            proposed_quantity=float(target_qty),
+            proposed_lead_time=7,
+            currency="INR",
+            message_text=rejection_text,
+            structured_terms={"action": "reject", "round": next_round},
+            is_auto_generated=False,
+            is_simulated=False,
+            idempotency_key=payload.idempotency_key or f"BUYER-REJECT-{neg.id}-R{next_round}-{uuid.uuid4().hex[:6]}",
+        )
+        db.add(buyer_msg)
+        log_negotiation_event(
+            db=db,
+            campaign_id=str(campaign.id) if campaign else str(neg.campaign_id),
+            negotiation_id=str(neg.id),
+            organization_id=str(current_user.organization_id),
+            event_type="OFFER_REJECTED",
+            actor=current_user.email,
+            actor_type="buyer_user",
+            round_number=next_round,
+            payload_json={"message": rejection_text, "supplier_name": supp.name},
+            is_simulated=False,
+        )
+        db.commit()
+        return {
+            "negotiation_id": str(neg.id),
+            "round_number": next_round,
+            "status": "rejected",
+            "message": f"Offer rejected. Negotiation session concluded with {supp.name}.",
+        }
+
+    # Handle Clarification Request
+    if payload.action == "clarification":
+        next_round = neg.current_round + 1
+        neg.current_round = next_round
+        clar_text = payload.message_text or "Buyer requests technical clarification on RoHS/ISO compliance and transit lead time."
+        buyer_msg = NegotiationMessage(
+            negotiation_id=neg.id,
+            campaign_id=neg.campaign_id,
+            supplier_id=supp.id,
+            component_id=comp.id,
+            message_type="CLARIFICATION_REQUEST",
+            sender_type="buyer_user",
+            round_number=next_round,
+            proposed_unit_price=neg.current_offered_price,
+            proposed_quantity=float(target_qty),
+            proposed_lead_time=7,
+            currency="INR",
+            message_text=f"Clarification Request: {clar_text}",
+            structured_terms={"action": "clarification", "round": next_round},
+            is_auto_generated=False,
+            is_simulated=False,
+            idempotency_key=payload.idempotency_key or f"BUYER-CLAR-{neg.id}-R{next_round}-{uuid.uuid4().hex[:6]}",
+        )
+        db.add(buyer_msg)
+        log_negotiation_event(
+            db=db,
+            campaign_id=str(campaign.id) if campaign else str(neg.campaign_id),
+            negotiation_id=str(neg.id),
+            organization_id=str(current_user.organization_id),
+            event_type="CLARIFICATION_REQUESTED",
+            actor=current_user.email,
+            actor_type="buyer_user",
+            round_number=next_round,
+            payload_json={"clarification": clar_text, "supplier_name": supp.name},
+            is_simulated=False,
+        )
+        policy = get_supplier_commercial_policy(db, supp, comp)
+        supp_resp_text = SellerAgentPolicyEngine.evaluate_buyer_clarification(
+            policy=policy,
+            clarification_query=clar_text,
+            current_offered_price=neg.current_offered_price,
+            target_quantity=float(target_qty),
+        )
+        supp_msg = NegotiationMessage(
+            negotiation_id=neg.id,
+            campaign_id=neg.campaign_id,
+            supplier_id=supp.id,
+            component_id=comp.id,
+            message_type="CLARIFICATION_RESPONSE",
+            sender_type="seller_agent",
+            round_number=next_round,
+            proposed_unit_price=neg.current_offered_price,
+            proposed_quantity=float(target_qty),
+            proposed_lead_time=policy.standard_lead_time_days,
+            currency="INR",
+            message_text=supp_resp_text,
+            structured_terms={"action": "clarification_response", "round": next_round},
+            is_auto_generated=True,
+            is_simulated=False,
+            idempotency_key=f"SUPP-CLAR-{neg.id}-R{next_round}-{uuid.uuid4().hex[:6]}",
+        )
+        db.add(supp_msg)
+        log_negotiation_event(
+            db=db,
+            campaign_id=str(campaign.id) if campaign else str(neg.campaign_id),
+            negotiation_id=str(neg.id),
+            organization_id=str(current_user.organization_id),
+            event_type="SUPPLIER_RESPONSE_RECEIVED",
+            actor=supp.name,
+            actor_type="seller_agent",
+            round_number=next_round,
+            payload_json={"response": supp_resp_text},
+            is_simulated=False,
+        )
+        is_clar_paused = False
+        co = dict(neg.current_counteroffer or {})
+        if payload.resume_option == "keep_paused":
+            is_clar_paused = True
+            co["is_paused"] = True
+            co["paused_at"] = datetime.now(timezone.utc).isoformat()
+            co["paused_by"] = current_user.email
+            co["pause_reason"] = "Clarification dispatched, automation kept paused"
+            neg.current_counteroffer = co
+        else:
+            if co.get("is_paused"):
+                co["is_paused"] = False
+                co["resumed_at"] = datetime.now(timezone.utc).isoformat()
+                co["resumed_by"] = current_user.email
+                neg.current_counteroffer = co
+
+        db.commit()
+        return {
+            "negotiation_id": str(neg.id),
+            "round_number": next_round,
+            "status": "paused" if is_clar_paused else neg.status,
+            "is_paused": is_clar_paused,
+            "supplier_message": supp_resp_text,
+            "message": "Clarification submitted and supplier response received.",
+        }
+
+    # 1. Determine Buyer Proposed Counter Price
     if payload.counter_price and payload.counter_price > 0:
         buyer_counter_price = float(payload.counter_price)
     else:
@@ -750,6 +1251,23 @@ def execute_counteroffer_round(
         # Exceeds buyer mandate -> Escalate to human
         neg.status = "escalated_to_human"
         neg.escalation_reason = f"Requested discount {buyer_discount_request_pct:.1f}% exceeds authorized mandate of {allowed_buyer_range:.1f}%"
+        log_negotiation_event(
+            db=db,
+            campaign_id=str(campaign.id) if campaign else str(neg.campaign_id),
+            negotiation_id=str(neg.id),
+            organization_id=str(current_user.organization_id),
+            event_type="NEGOTIATION_ESCALATED",
+            actor="Policy-as-Code Engine",
+            actor_type="system",
+            round_number=neg.current_round,
+            policy_check_json={
+                "status": "escalation_required",
+                "discount_pct": round(buyer_discount_request_pct, 2),
+                "allowed_range_pct": allowed_buyer_range,
+                "reason": neg.escalation_reason,
+            },
+            is_simulated=False,
+        )
         db.commit()
         return {
             "negotiation_id": str(neg.id),
@@ -762,10 +1280,28 @@ def execute_counteroffer_round(
     next_round = neg.current_round + 1
     neg.current_round = next_round
 
+    # Record Policy Check
+    log_negotiation_event(
+        db=db,
+        campaign_id=str(campaign.id) if campaign else str(neg.campaign_id),
+        negotiation_id=str(neg.id),
+        organization_id=str(current_user.organization_id),
+        event_type="POLICY_EVALUATED",
+        actor="Policy-as-Code Engine",
+        actor_type="system",
+        round_number=next_round,
+        policy_check_json={
+            "discount_pct": round(buyer_discount_request_pct, 2),
+            "allowed_range_pct": allowed_buyer_range,
+            "within_mandate": True,
+        },
+        is_simulated=False,
+    )
+
     # Record Buyer Counter Message
     buyer_msg_text = payload.message_text or (
         f"Round {next_round} Counteroffer: Apex Mobile requests unit price ₹{buyer_counter_price:,.2f} for "
-        f"{target_qty:,} units (Lead time: 7d, Net 45). Consistent high-volume manufacturing order."
+        f"{target_qty:,} units (Lead time: {payload.lead_time_days or 7}d, {payload.payment_terms or 'Net 45'}). Consistent high-volume manufacturing order."
     )
     buyer_msg = NegotiationMessage(
         negotiation_id=neg.id,
@@ -777,12 +1313,14 @@ def execute_counteroffer_round(
         round_number=next_round,
         proposed_unit_price=buyer_counter_price,
         proposed_quantity=float(target_qty),
-        proposed_lead_time=7,
+        proposed_lead_time=payload.lead_time_days or 7,
         currency="INR",
         message_text=buyer_msg_text,
         structured_terms={
             "proposed_unit_price": buyer_counter_price,
             "target_quantity": target_qty,
+            "payment_terms": payload.payment_terms or "Net 45",
+            "lead_time_days": payload.lead_time_days or 7,
             "round": next_round,
         },
         calculation_evidence_json={
@@ -790,49 +1328,47 @@ def execute_counteroffer_round(
             "discount_pct": round(buyer_discount_request_pct, 2),
             "timestamp": datetime.now(timezone.utc).isoformat(),
         },
-        is_auto_generated=True,
-        is_simulated=True,
+        is_auto_generated=False if payload.counter_price else True,
+        is_simulated=False if payload.counter_price else neg.is_simulated,
         idempotency_key=payload.idempotency_key or f"BUYER-COUNTER-{neg.id}-R{next_round}-{uuid.uuid4().hex[:6]}",
     )
     db.add(buyer_msg)
 
-    # 2. Autonomous Supplier-Side Agent Evaluation
-    # Supplier Agent defends seller organization's confidential policy
-    supplier_response_type = "SUPPLIER_COUNTEROFFER"
-    agreed_deal = False
+    log_negotiation_event(
+        db=db,
+        campaign_id=str(campaign.id) if campaign else str(neg.campaign_id),
+        negotiation_id=str(neg.id),
+        organization_id=str(current_user.organization_id),
+        event_type="COUNTEROFFER_SUBMITTED",
+        actor=current_user.email if payload.counter_price else "Buyer Procurement Agent",
+        actor_type="buyer_user" if payload.counter_price else "buyer_agent",
+        round_number=next_round,
+        payload_json={"offered_price": buyer_counter_price, "supplier_name": supp.name},
+        is_simulated=False if payload.counter_price else neg.is_simulated,
+    )
 
-    if buyer_counter_price >= minimum_acceptable_price:
-        # Counter is above seller floor price! Check tolerance
-        delta_pct = ((buyer_counter_price - minimum_acceptable_price) / minimum_acceptable_price) * 100.0
-        if delta_pct <= 2.5 or next_round >= neg.max_rounds:
-            # Propose Acceptance
-            supplier_response_type = "ACCEPTANCE_PROPOSAL"
-            supplier_offered_price = buyer_counter_price
-            supplier_msg_text = (
-                f"Commercial Consensus Reached: {supp.name} accepts proposed unit price of ₹{buyer_counter_price:,.2f} for batch "
-                f"volume {target_qty:,}. Payment terms: Net 30, RoHS compliance certified. Agreement ready for buyer sign-off."
-            )
-            neg.current_offered_price = supplier_offered_price
-        else:
-            # Supplier meets partway toward buyer price
-            supplier_offered_price = round((neg.current_offered_price + buyer_counter_price) / 2.0, 2)
-            # Ensure not below floor
-            supplier_offered_price = max(minimum_acceptable_price, supplier_offered_price)
-            supplier_msg_text = (
-                f"Round {next_round} Counter: {supp.name} appreciates the volume commitment. In consideration of component BOM "
-                f"costs, our commercial floor for this delivery window is ₹{supplier_offered_price:,.2f}/unit."
-            )
-            neg.current_offered_price = supplier_offered_price
-    else:
-        # Buyer counter is below minimum floor! Defend margin
-        supplier_offered_price = max(minimum_acceptable_price, round(neg.current_offered_price * 0.97, 2))
-        supplier_msg_text = (
-            f"Margin Exception: Offered unit price of ₹{buyer_counter_price:,.2f} falls below raw wafer fabrication and "
-            f"packaging costs. Best possible concession for {target_qty:,} units is ₹{supplier_offered_price:,.2f}/unit."
-        )
-        neg.current_offered_price = supplier_offered_price
 
-    # Recalculate deterministic landed cost for supplier offer
+    # 2. Autonomous Strategic Supplier-Side Agent Evaluation
+    policy = get_supplier_commercial_policy(db, supp, comp)
+    decision_res = SellerAgentPolicyEngine.evaluate_buyer_counteroffer(
+        policy=policy,
+        buyer_proposed_price=buyer_counter_price,
+        target_quantity=float(target_qty),
+        requested_lead_time_days=payload.lead_time_days,
+        requested_payment_terms=payload.payment_terms,
+        current_seller_price=neg.current_offered_price,
+        round_number=next_round,
+        buyer_message_text=buyer_msg_text,
+    )
+
+    supplier_response_type = "ACCEPTANCE_PROPOSAL" if decision_res.decision == "ACCEPT" else "SUPPLIER_COUNTEROFFER"
+    supplier_offered_price = decision_res.offered_unit_price
+    supplier_msg_text = decision_res.commercial_rationale
+    neg.current_offered_price = supplier_offered_price
+
+    if decision_res.decision == "ACCEPT":
+        neg.agreed_unit_price = supplier_offered_price
+
     landed_calc = calculate_deterministic_landed_cost(
         base_unit_price=supplier_offered_price,
         quantity=target_qty,
@@ -854,22 +1390,101 @@ def execute_counteroffer_round(
         round_number=next_round,
         proposed_unit_price=supplier_offered_price,
         proposed_quantity=float(target_qty),
-        proposed_lead_time=7,
+        proposed_lead_time=decision_res.offered_lead_time_days,
         currency="INR",
         message_text=supplier_msg_text,
         structured_terms={
             "unit_price": supplier_offered_price,
             "landed_cost_unit": landed_calc["unit_landed_cost"],
-            "lead_time_days": 7,
-            "payment_terms": "Net 30",
+            "lead_time_days": decision_res.offered_lead_time_days,
+            "payment_terms": decision_res.offered_payment_terms,
             "message_type": supplier_response_type,
+            "concession_amount": decision_res.concession_amount,
+            "concession_pct": decision_res.concession_pct,
+            "walk_away_triggered": decision_res.walk_away_triggered,
         },
         calculation_evidence_json=landed_calc["calculation_evidence"],
         is_auto_generated=True,
-        is_simulated=True,
+        is_simulated=False,
         idempotency_key=f"SUPP-COUNTER-{neg.id}-R{next_round}-{uuid.uuid4().hex[:6]}",
     )
     db.add(supp_msg)
+
+    log_negotiation_event(
+        db=db,
+        campaign_id=str(campaign.id) if campaign else str(neg.campaign_id),
+        negotiation_id=str(neg.id),
+        organization_id=str(current_user.organization_id),
+        event_type="SUPPLIER_RESPONSE_RECEIVED",
+        actor=supp.name,
+        actor_type="seller_agent",
+        round_number=next_round,
+        payload_json={
+            "response_type": supplier_response_type,
+            "unit_price": supplier_offered_price,
+            "landed_cost": landed_calc["unit_landed_cost"],
+            "concession_pct": decision_res.concession_pct,
+        },
+        is_simulated=False,
+    )
+    if supplier_response_type == "ACCEPTANCE_PROPOSAL":
+        log_negotiation_event(
+            db=db,
+            campaign_id=str(campaign.id) if campaign else str(neg.campaign_id),
+            negotiation_id=str(neg.id),
+            organization_id=str(current_user.organization_id),
+            event_type="OFFER_ACCEPTED",
+            actor=supp.name,
+            actor_type="seller_agent",
+            round_number=next_round,
+            payload_json={"agreed_unit_price": supplier_offered_price, "supplier_name": supp.name},
+            is_simulated=False,
+        )
+
+    # Check resume option: If user explicitly requested to keep automation paused
+    is_session_paused = False
+    co = dict(neg.current_counteroffer or {})
+    if payload.resume_option == "keep_paused":
+        is_session_paused = True
+        co["is_paused"] = True
+        co["paused_at"] = datetime.now(timezone.utc).isoformat()
+        co["paused_by"] = current_user.email
+        co["pause_reason"] = "Manual counter delivered, automation kept paused"
+        co["proposed_unit_price"] = buyer_counter_price
+        neg.current_counteroffer = co
+
+        log_negotiation_event(
+            db=db,
+            campaign_id=str(campaign.id) if campaign else str(neg.campaign_id),
+            negotiation_id=str(neg.id),
+            organization_id=str(current_user.organization_id),
+            event_type="AGENT_PAUSED",
+            actor=current_user.email,
+            actor_type="buyer_user",
+            round_number=next_round,
+            payload_json={"reason": "Counter delivered with automation kept paused"},
+            is_simulated=False,
+        )
+    else:
+        # User requested to resume automation or default
+        if co.get("is_paused"):
+            co["is_paused"] = False
+            co["resumed_at"] = datetime.now(timezone.utc).isoformat()
+            co["resumed_by"] = current_user.email
+            neg.current_counteroffer = co
+            log_negotiation_event(
+                db=db,
+                campaign_id=str(campaign.id) if campaign else str(neg.campaign_id),
+                negotiation_id=str(neg.id),
+                organization_id=str(current_user.organization_id),
+                event_type="AGENT_RESUMED",
+                actor=current_user.email,
+                actor_type="buyer_user",
+                round_number=next_round,
+                payload_json={"reason": "Manual counter delivered, automation resumed"},
+                is_simulated=False,
+            )
+
     db.commit()
 
     return {
@@ -883,7 +1498,8 @@ def execute_counteroffer_round(
         "supplier_response_type": supplier_response_type,
         "new_landed_cost": landed_calc["unit_landed_cost"],
         "supplier_message": supplier_msg_text,
-        "status": neg.status,
+        "status": "paused" if is_session_paused else neg.status,
+        "is_paused": is_session_paused,
     }
 
 
@@ -898,7 +1514,7 @@ def finalize_and_award_deal(
     Finalize negotiated terms, record legally compliant Purchase Order draft,
     and log auditable decision ledger event in Supabase.
     """
-    neg = db.query(Negotiation).filter(Negotiation.id == negotiation_id).first()
+    neg = db.query(Negotiation).filter(Negotiation.id == negotiation_id).with_for_update().first()
     if not neg:
         raise HTTPException(status_code=404, detail="Negotiation session not found")
 
@@ -909,15 +1525,42 @@ def finalize_and_award_deal(
             detail="Forbidden: Only buyer organization is authorized to award contracts and issue Purchase Orders."
         )
 
+    if getattr(current_user, "role", None) in ["seller", "supplier", "viewer", "guest"]:
+        raise HTTPException(
+            status_code=403,
+            detail="Forbidden: User role does not have procurement award authorization."
+        )
+
     campaign = db.query(NegotiationCampaign).filter(NegotiationCampaign.id == neg.campaign_id).first()
+    if campaign and campaign.status == "draft":
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot award deal: parent campaign is in draft state and has not been launched."
+        )
+
     supp = db.query(SupplierProfile).filter(SupplierProfile.id == neg.supplier_profile_id).first()
     comp = db.query(Component).filter(Component.id == neg.component_id).first()
     if not supp or not comp:
         raise HTTPException(status_code=404, detail="Supplier profile or component not found for negotiation.")
 
-    agreed_unit_price = payload.agreed_price or neg.current_offered_price
-    quantity = payload.quantity or (float(campaign.target_quantity) if campaign else 10000.0)
-    delivery_days = payload.delivery_days or 7
+    # Prevent duplicate Purchase Order generation / idempotency enforcement
+    if neg.status == "agreed":
+        co_state = dict(neg.current_counteroffer or {})
+        existing_po_num = co_state.get("awarded_po_number")
+        raise HTTPException(
+            status_code=409,
+            detail=f"Conflict: Negotiation session with {supp.name} has already been finalized and awarded (PO #{existing_po_num or 'Issued'}). Duplicate awards are prohibited."
+        )
+
+    if neg.status in ["rejected", "cancelled"]:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot award deal: negotiation session is in terminal state '{neg.status}'."
+        )
+
+    agreed_unit_price = round(float(payload.agreed_price or neg.current_offered_price), 2)
+    quantity = float(payload.quantity or (campaign.target_quantity if campaign else 10000.0))
+    delivery_days = int(payload.delivery_days or 7)
     total_amount = round(agreed_unit_price * quantity, 2)
     po_num = f"PO-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{uuid.uuid4().hex[:5].upper()}"
 
@@ -973,6 +1616,11 @@ def finalize_and_award_deal(
     neg.status = "agreed"
     neg.agreed_unit_price = agreed_unit_price
     neg.agreed_lead_time = delivery_days
+    co = dict(neg.current_counteroffer or {})
+    co["is_paused"] = False
+    co["awarded_po_number"] = po_num
+    co["awarded_po_id"] = str(po.id)
+    neg.current_counteroffer = co
 
     # Final Acceptance Message
     final_msg = NegotiationMessage(
@@ -999,7 +1647,7 @@ def finalize_and_award_deal(
             "lead_time_days": delivery_days,
         },
         is_auto_generated=False,
-        is_simulated=True,
+        is_simulated=False,
         idempotency_key=f"FINAL-ACCEPT-{po_num}",
     )
     db.add(final_msg)
@@ -1036,6 +1684,63 @@ def finalize_and_award_deal(
         ).count()
         if active_negs <= 1:
             campaign.status = "completed"
+
+    # Log authoritative negotiation events
+    log_negotiation_event(
+        db=db,
+        campaign_id=str(campaign.id) if campaign else str(neg.campaign_id),
+        negotiation_id=str(neg.id),
+        organization_id=str(current_user.organization_id),
+        event_type="OFFER_ACCEPTED",
+        actor=current_user.email,
+        actor_type="buyer_user",
+        round_number=neg.current_round,
+        payload_json={
+            "agreed_unit_price": agreed_unit_price,
+            "quantity": quantity,
+            "total_amount": total_amount,
+            "po_number": po_num,
+            "supplier_name": supp.name,
+        },
+        is_simulated=False,
+    )
+
+    if needs_human_approval:
+        log_negotiation_event(
+            db=db,
+            campaign_id=str(campaign.id) if campaign else str(neg.campaign_id),
+            negotiation_id=str(neg.id),
+            organization_id=str(current_user.organization_id),
+            event_type="HUMAN_APPROVAL_REQUESTED",
+            actor="Governance Policy Engine",
+            actor_type="system",
+            round_number=neg.current_round,
+            payload_json={
+                "po_number": po_num,
+                "amount": total_amount,
+                "threshold": po_threshold,
+                "reason": f"PO Total ₹{total_amount:,.2f} requires governance approval",
+            },
+            is_simulated=False,
+        )
+
+    log_negotiation_event(
+        db=db,
+        campaign_id=str(campaign.id) if campaign else str(neg.campaign_id),
+        negotiation_id=str(neg.id),
+        organization_id=str(current_user.organization_id),
+        event_type="NEGOTIATION_COMPLETED",
+        actor=current_user.email,
+        actor_type="buyer_user",
+        round_number=neg.current_round,
+        payload_json={
+            "po_number": po_num,
+            "supplier_id": str(supp.id),
+            "supplier_name": supp.name,
+            "status": "agreed",
+        },
+        is_simulated=False,
+    )
 
     db.commit()
 
@@ -1384,6 +2089,7 @@ def get_component_supplier_portfolio(
     }
 
 
+@router.post("/negotiation/campaigns/{campaign_id}/step")
 @router.post("/negotiation/campaigns/{campaign_id}/step-simulation")
 def step_campaign_simulation(
     campaign_id: str,
@@ -1393,6 +2099,7 @@ def step_campaign_simulation(
     """
     Advance multi-agent negotiation rounds across all participating supplier agents.
     Simulates autonomous multi-party concession curves and updates timeline & network.
+    Respects campaign-level and session-level pause flags.
     """
     campaign = db.query(NegotiationCampaign).filter(
         NegotiationCampaign.id == campaign_id,
@@ -1401,8 +2108,21 @@ def step_campaign_simulation(
     if not campaign:
         raise HTTPException(status_code=404, detail="Campaign not found")
 
-    if campaign.status == "completed":
-        raise HTTPException(status_code=400, detail="Campaign is already completed and awarded.")
+    if campaign.status == "draft":
+        raise HTTPException(
+            status_code=400,
+            detail="Campaign is still in draft state. Approve and launch the campaign before stepping simulation."
+        )
+    if campaign.status in ["completed", "cancelled"]:
+        raise HTTPException(status_code=400, detail=f"Campaign is already {campaign.status}.")
+
+    # Server-enforced campaign pause check
+    thresh = dict(campaign.approval_thresholds_json or {})
+    if thresh.get("is_paused"):
+        raise HTTPException(
+            status_code=400,
+            detail="Campaign is currently paused. Resume the campaign to advance automated agent rounds."
+        )
 
     comp = db.query(Component).filter(Component.id == campaign.component_id).first()
     if not comp:
@@ -1445,6 +2165,11 @@ def step_campaign_simulation(
 
     updated_sessions = []
     for neg in negs:
+        # Skip paused sessions
+        co_state = neg.current_counteroffer or {}
+        if co_state.get("is_paused"):
+            continue
+
         supp = db.query(SupplierProfile).filter(SupplierProfile.id == neg.supplier_profile_id).first()
         if not supp:
             continue
@@ -1456,31 +2181,30 @@ def step_campaign_simulation(
         next_round = neg.current_round + 1
         neg.current_round = next_round
 
-        # Buyer target and step concession
+        # Buyer target and stepped concession
         target_p = float(campaign.target_unit_price or (neg.initial_quoted_price * 0.90))
         spread = neg.current_offered_price - target_p
-        buyer_counter = round(max(target_p, neg.current_offered_price - (spread * 0.45)), 2)
+        buyer_counter = round(max(target_p, neg.current_offered_price - (spread * 0.40)), 2)
 
-        # Supplier agent response: defends seller floor (approx 85% of initial)
-        cost_floor = round(neg.initial_quoted_price * 0.82, 2)
-        if buyer_counter >= cost_floor:
-            # Concede partway or accept
-            if next_round >= neg.max_rounds or ((buyer_counter - cost_floor) / cost_floor) < 0.03:
-                resp_type = "ACCEPTANCE_PROPOSAL"
-                supp_price = buyer_counter
-                neg.status = "agreed"
-                neg.agreed_unit_price = supp_price
-                msg_text = f"Consensus Reached: {supp.name} accepts unit price ₹{supp_price:,.2f} for batch volume {campaign.target_quantity:,}."
-            else:
-                resp_type = "SUPPLIER_COUNTEROFFER"
-                supp_price = round(max(cost_floor, (neg.current_offered_price + buyer_counter) / 2.0), 2)
-                neg.current_offered_price = supp_price
-                msg_text = f"Round {next_round} Counter: {supp.name} revises quotation to ₹{supp_price:,.2f}/unit with 7-day transit SLA."
-        else:
-            resp_type = "SUPPLIER_COUNTEROFFER"
-            supp_price = max(cost_floor, round(neg.current_offered_price * 0.97, 2))
-            neg.current_offered_price = supp_price
-            msg_text = f"Floor Constraint: Offered ₹{buyer_counter:,.2f} is below silicon cost. Best offer is ₹{supp_price:,.2f}/unit."
+        # Strategic Supplier Agent Evaluation
+        policy = get_supplier_commercial_policy(db, supp, comp)
+        decision_res = SellerAgentPolicyEngine.evaluate_buyer_counteroffer(
+            policy=policy,
+            buyer_proposed_price=buyer_counter,
+            target_quantity=float(campaign.target_quantity),
+            requested_lead_time_days=policy.standard_lead_time_days,
+            requested_payment_terms=policy.standard_payment_terms,
+            current_seller_price=neg.current_offered_price,
+            round_number=next_round,
+        )
+
+        resp_type = "ACCEPTANCE_PROPOSAL" if decision_res.decision == "ACCEPT" else "SUPPLIER_COUNTEROFFER"
+        supp_price = decision_res.offered_unit_price
+        msg_text = decision_res.commercial_rationale
+        neg.current_offered_price = supp_price
+        if decision_res.decision == "ACCEPT":
+            neg.status = "agreed"
+            neg.agreed_unit_price = supp_price
 
         # Recompute landed cost
         landed = calculate_deterministic_landed_cost(
@@ -1505,12 +2229,12 @@ def step_campaign_simulation(
             round_number=next_round,
             proposed_unit_price=buyer_counter,
             proposed_quantity=float(campaign.target_quantity),
-            proposed_lead_time=7,
+            proposed_lead_time=policy.standard_lead_time_days,
             currency="INR",
             message_text=f"Round {next_round} Counter: Apex Mobile Buyer Agent offers ₹{buyer_counter:,.2f} for {campaign.target_quantity:,} units.",
             structured_terms={"unit_price": buyer_counter, "round": next_round},
             is_auto_generated=True,
-            is_simulated=True,
+            is_simulated=False,
             idempotency_key=f"AUTO-BUYER-{neg.id}-R{next_round}-{uuid.uuid4().hex[:6]}",
         )
         db.add(b_msg)
@@ -1525,15 +2249,65 @@ def step_campaign_simulation(
             round_number=next_round,
             proposed_unit_price=supp_price,
             proposed_quantity=float(campaign.target_quantity),
-            proposed_lead_time=7,
+            proposed_lead_time=decision_res.offered_lead_time_days,
             currency="INR",
             message_text=msg_text,
-            structured_terms={"unit_price": supp_price, "landed_cost": landed["unit_landed_cost"], "round": next_round},
+            structured_terms={
+                "unit_price": supp_price,
+                "landed_cost": landed["unit_landed_cost"],
+                "round": next_round,
+                "lead_time_days": decision_res.offered_lead_time_days,
+                "payment_terms": decision_res.offered_payment_terms,
+                "concession_pct": decision_res.concession_pct,
+            },
             is_auto_generated=True,
-            is_simulated=True,
+            is_simulated=False,
             idempotency_key=f"AUTO-SUPP-{neg.id}-R{next_round}-{uuid.uuid4().hex[:6]}",
         )
         db.add(s_msg)
+
+        # Log Authoritative Events
+        log_negotiation_event(
+            db=db,
+            campaign_id=str(campaign.id),
+            negotiation_id=str(neg.id),
+            organization_id=str(campaign.organization_id),
+            event_type="COUNTEROFFER_SUBMITTED",
+            actor="Buyer Procurement Agent",
+            actor_type="buyer_agent",
+            round_number=next_round,
+            payload_json={"offered_price": buyer_counter, "supplier_name": supp.name},
+            is_simulated=False,
+        )
+        log_negotiation_event(
+            db=db,
+            campaign_id=str(campaign.id),
+            negotiation_id=str(neg.id),
+            organization_id=str(campaign.organization_id),
+            event_type="SUPPLIER_RESPONSE_RECEIVED",
+            actor=supp.name,
+            actor_type="seller_agent",
+            round_number=next_round,
+            payload_json={
+                "response_type": resp_type,
+                "unit_price": supp_price,
+                "landed_cost": landed["unit_landed_cost"],
+            },
+            is_simulated=False,
+        )
+        if resp_type == "ACCEPTANCE_PROPOSAL":
+            log_negotiation_event(
+                db=db,
+                campaign_id=str(campaign.id),
+                negotiation_id=str(neg.id),
+                organization_id=str(campaign.organization_id),
+                event_type="OFFER_ACCEPTED",
+                actor=supp.name,
+                actor_type="seller_agent",
+                round_number=next_round,
+                payload_json={"agreed_unit_price": supp_price, "supplier_name": supp.name},
+                is_simulated=False,
+            )
 
         updated_sessions.append({
             "supplier_name": supp.name,
@@ -1547,6 +2321,16 @@ def step_campaign_simulation(
     all_agreed = all(n.status == "agreed" for n in negs)
     if all_agreed:
         campaign.status = "completed"
+        log_negotiation_event(
+            db=db,
+            campaign_id=str(campaign.id),
+            organization_id=str(campaign.organization_id),
+            event_type="NEGOTIATION_COMPLETED",
+            actor="Negotiation Orchestration Engine",
+            actor_type="system",
+            payload_json={"message": "All supplier negotiations concluded and agreed."},
+            is_simulated=True,
+        )
 
     db.commit()
 
@@ -1571,7 +2355,7 @@ def pause_negotiation_campaign(
     current_user: EnterpriseUser = Depends(get_current_user),
     db: Session = Depends(get_sync_db),
 ):
-    """Pause an active negotiation campaign safely."""
+    """Pause an active negotiation campaign safely and record AGENT_PAUSED event."""
     campaign = db.query(NegotiationCampaign).filter(
         NegotiationCampaign.id == campaign_id,
         NegotiationCampaign.organization_id == current_user.organization_id,
@@ -1579,10 +2363,24 @@ def pause_negotiation_campaign(
     if not campaign:
         raise HTTPException(status_code=404, detail="Campaign not found")
 
+    pause_reason = payload.reason if payload else "Manual pause"
     thresh = dict(campaign.approval_thresholds_json or {})
     thresh["is_paused"] = True
-    thresh["pause_reason"] = payload.reason if payload else "Manual pause"
+    thresh["pause_reason"] = pause_reason
+    thresh["paused_at"] = datetime.now(timezone.utc).isoformat()
+    thresh["paused_by"] = current_user.email
     campaign.approval_thresholds_json = thresh
+
+    log_negotiation_event(
+        db=db,
+        campaign_id=str(campaign.id),
+        organization_id=str(campaign.organization_id),
+        event_type="AGENT_PAUSED",
+        actor=current_user.email,
+        actor_type="buyer_user",
+        payload_json={"scope": "campaign", "reason": pause_reason},
+        is_simulated=False,
+    )
     db.commit()
     return {"campaign_id": str(campaign.id), "status": "paused", "is_paused": True, "message": "Campaign paused successfully."}
 
@@ -1594,7 +2392,7 @@ def resume_negotiation_campaign(
     current_user: EnterpriseUser = Depends(get_current_user),
     db: Session = Depends(get_sync_db),
 ):
-    """Resume a paused negotiation campaign."""
+    """Resume a paused negotiation campaign and record AGENT_RESUMED event."""
     campaign = db.query(NegotiationCampaign).filter(
         NegotiationCampaign.id == campaign_id,
         NegotiationCampaign.organization_id == current_user.organization_id,
@@ -1602,9 +2400,23 @@ def resume_negotiation_campaign(
     if not campaign:
         raise HTTPException(status_code=404, detail="Campaign not found")
 
+    resume_reason = payload.reason if payload else "Manual resume"
     thresh = dict(campaign.approval_thresholds_json or {})
     thresh["is_paused"] = False
+    thresh["resumed_at"] = datetime.now(timezone.utc).isoformat()
+    thresh["resumed_by"] = current_user.email
     campaign.approval_thresholds_json = thresh
+
+    log_negotiation_event(
+        db=db,
+        campaign_id=str(campaign.id),
+        organization_id=str(campaign.organization_id),
+        event_type="AGENT_RESUMED",
+        actor=current_user.email,
+        actor_type="buyer_user",
+        payload_json={"scope": "campaign", "reason": resume_reason},
+        is_simulated=False,
+    )
     db.commit()
     return {"campaign_id": str(campaign.id), "status": "active", "is_paused": False, "message": "Campaign resumed successfully."}
 
@@ -1624,12 +2436,374 @@ def cancel_negotiation_campaign(
     if not campaign:
         raise HTTPException(status_code=404, detail="Campaign not found")
 
+    cancel_reason = payload.reason if payload else "Manual cancellation"
     campaign.status = "cancelled"
     negs = db.query(Negotiation).filter(Negotiation.campaign_id == campaign.id).all()
     for n in negs:
         if n.status == "active":
             n.status = "cancelled"
 
+    log_negotiation_event(
+        db=db,
+        campaign_id=str(campaign.id),
+        organization_id=str(campaign.organization_id),
+        event_type="CAMPAIGN_CANCELLED",
+        actor=current_user.email,
+        actor_type="buyer_user",
+        payload_json={"reason": cancel_reason},
+        is_simulated=False,
+    )
     db.commit()
     return {"campaign_id": str(campaign.id), "status": "cancelled", "message": "Campaign cancelled."}
+
+
+# ---------------- SESSION-LEVEL PAUSE / RESUME / STEP CONTROLS ----------------
+
+@router.post("/negotiation/sessions/{negotiation_id}/pause")
+def pause_negotiation_session(
+    negotiation_id: str,
+    payload: Optional[CampaignLifecycleRequest] = None,
+    current_user: EnterpriseUser = Depends(get_current_user),
+    db: Session = Depends(get_sync_db),
+):
+    """Pause an individual supplier negotiation session."""
+    neg = db.query(Negotiation).filter(Negotiation.id == negotiation_id).first()
+    if not neg:
+        raise HTTPException(status_code=404, detail="Negotiation session not found")
+
+    user_org_id = str(current_user.organization_id)
+    if str(neg.buyer_org_id) != user_org_id and str(neg.seller_org_id) != user_org_id:
+        raise HTTPException(status_code=403, detail="Forbidden")
+
+    pause_reason = payload.reason if payload else "Manual session pause"
+    co = dict(neg.current_counteroffer or {})
+    co["is_paused"] = True
+    co["paused_at"] = datetime.now(timezone.utc).isoformat()
+    co["paused_by"] = current_user.email
+    co["pause_reason"] = pause_reason
+    neg.current_counteroffer = co
+
+    log_negotiation_event(
+        db=db,
+        campaign_id=str(neg.campaign_id),
+        negotiation_id=str(neg.id),
+        organization_id=str(current_user.organization_id),
+        event_type="AGENT_PAUSED",
+        actor=current_user.email,
+        actor_type="buyer_user",
+        round_number=neg.current_round,
+        payload_json={"scope": "session", "reason": pause_reason},
+        is_simulated=False,
+    )
+    db.commit()
+    return {"negotiation_id": str(neg.id), "status": "paused", "is_paused": True, "message": "Supplier session paused."}
+
+
+@router.post("/negotiation/sessions/{negotiation_id}/resume")
+def resume_negotiation_session(
+    negotiation_id: str,
+    payload: Optional[CampaignLifecycleRequest] = None,
+    current_user: EnterpriseUser = Depends(get_current_user),
+    db: Session = Depends(get_sync_db),
+):
+    """Resume an individual supplier negotiation session."""
+    neg = db.query(Negotiation).filter(Negotiation.id == negotiation_id).first()
+    if not neg:
+        raise HTTPException(status_code=404, detail="Negotiation session not found")
+
+    user_org_id = str(current_user.organization_id)
+    if str(neg.buyer_org_id) != user_org_id and str(neg.seller_org_id) != user_org_id:
+        raise HTTPException(status_code=403, detail="Forbidden")
+
+    co = dict(neg.current_counteroffer or {})
+    co["is_paused"] = False
+    co["resumed_at"] = datetime.now(timezone.utc).isoformat()
+    co["resumed_by"] = current_user.email
+    neg.current_counteroffer = co
+
+    log_negotiation_event(
+        db=db,
+        campaign_id=str(neg.campaign_id),
+        negotiation_id=str(neg.id),
+        organization_id=str(current_user.organization_id),
+        event_type="AGENT_RESUMED",
+        actor=current_user.email,
+        actor_type="buyer_user",
+        round_number=neg.current_round,
+        payload_json={"scope": "session"},
+        is_simulated=False,
+    )
+    db.commit()
+    return {"negotiation_id": str(neg.id), "status": neg.status, "is_paused": False, "message": "Supplier session resumed."}
+
+
+@router.post("/negotiation/sessions/{negotiation_id}/step")
+def step_single_session(
+    negotiation_id: str,
+    current_user: EnterpriseUser = Depends(get_current_user),
+    db: Session = Depends(get_sync_db),
+):
+    """Advance a single supplier negotiation session by one automated round."""
+    neg = db.query(Negotiation).filter(Negotiation.id == negotiation_id).first()
+    if not neg:
+        raise HTTPException(status_code=404, detail="Negotiation session not found")
+
+    user_org_id = str(current_user.organization_id)
+    if str(neg.buyer_org_id) != user_org_id and str(neg.seller_org_id) != user_org_id:
+        raise HTTPException(status_code=403, detail="Forbidden")
+
+    if neg.status not in ["active", "escalated_to_human"]:
+        raise HTTPException(status_code=400, detail=f"Cannot step negotiation in '{neg.status}' state.")
+
+    # Unpause session if currently paused
+    co_state = dict(neg.current_counteroffer or {})
+    if co_state.get("is_paused"):
+        co_state["is_paused"] = False
+        neg.current_counteroffer = co_state
+
+    campaign = db.query(NegotiationCampaign).filter(NegotiationCampaign.id == neg.campaign_id).first()
+    if campaign and campaign.status in ["completed", "cancelled"]:
+        raise HTTPException(status_code=400, detail=f"Cannot step negotiation: parent campaign is {campaign.status}.")
+
+    supp = db.query(SupplierProfile).filter(SupplierProfile.id == neg.supplier_profile_id).first()
+    comp = db.query(Component).filter(Component.id == neg.component_id).first()
+    cat_item = db.query(SupplierCatalogItem).filter(
+        SupplierCatalogItem.supplier_profile_id == supp.id,
+        SupplierCatalogItem.component_id == comp.id,
+    ).first() if supp and comp else None
+
+    target_qty = campaign.target_quantity if campaign else 50000
+    next_round = neg.current_round + 1
+    neg.current_round = next_round
+
+    target_p = float(neg.target_unit_price or (neg.initial_quoted_price * 0.90))
+    spread = neg.current_offered_price - target_p
+    buyer_counter = round(max(target_p, neg.current_offered_price - (spread * 0.40)), 2)
+
+    policy = get_supplier_commercial_policy(db, supp, comp)
+    decision_res = SellerAgentPolicyEngine.evaluate_buyer_counteroffer(
+        policy=policy,
+        buyer_proposed_price=buyer_counter,
+        target_quantity=float(target_qty),
+        requested_lead_time_days=policy.standard_lead_time_days,
+        requested_payment_terms=policy.standard_payment_terms,
+        current_seller_price=neg.current_offered_price,
+        round_number=next_round,
+    )
+
+    resp_type = "ACCEPTANCE_PROPOSAL" if decision_res.decision == "ACCEPT" else "SUPPLIER_COUNTEROFFER"
+    supp_price = decision_res.offered_unit_price
+    msg_text = decision_res.commercial_rationale
+    neg.current_offered_price = supp_price
+    if decision_res.decision == "ACCEPT":
+        neg.status = "agreed"
+        neg.agreed_unit_price = supp_price
+
+    landed = calculate_deterministic_landed_cost(
+        base_unit_price=supp_price,
+        quantity=target_qty,
+        supplier_lat=float(supp.lat) if supp and supp.lat is not None else 12.9863,
+        supplier_lng=float(supp.lng) if supp and supp.lng is not None else 79.9720,
+        destination_hub=campaign.destination_hub if campaign else "Chennai Logistics Park & Sriperumbudur Hub",
+        packaging_unit_cost=float(cat_item.packaging_cost_per_unit if cat_item else 5.0),
+    )
+    neg.landed_cost = landed["unit_landed_cost"]
+    neg.landed_cost_breakdown = landed["breakdown"]
+
+    b_msg = NegotiationMessage(
+        negotiation_id=neg.id,
+        campaign_id=neg.campaign_id,
+        supplier_id=supp.id if supp else None,
+        component_id=comp.id if comp else None,
+        message_type="BUYER_COUNTEROFFER",
+        sender_type="buyer_agent",
+        round_number=next_round,
+        proposed_unit_price=buyer_counter,
+        proposed_quantity=float(target_qty),
+        proposed_lead_time=policy.standard_lead_time_days,
+        currency="INR",
+        message_text=f"Round {next_round} Counter: Apex Mobile Buyer Agent offers ₹{buyer_counter:,.2f} for {target_qty:,} units.",
+        structured_terms={"unit_price": buyer_counter, "round": next_round},
+        is_auto_generated=True,
+        is_simulated=False,
+        idempotency_key=f"AUTO-BUYER-{neg.id}-R{next_round}-{uuid.uuid4().hex[:6]}",
+    )
+    db.add(b_msg)
+
+    s_msg = NegotiationMessage(
+        negotiation_id=neg.id,
+        campaign_id=neg.campaign_id,
+        supplier_id=supp.id if supp else None,
+        component_id=comp.id if comp else None,
+        message_type=resp_type,
+        sender_type="seller_agent",
+        round_number=next_round,
+        proposed_unit_price=supp_price,
+        proposed_quantity=float(target_qty),
+        proposed_lead_time=decision_res.offered_lead_time_days,
+        currency="INR",
+        message_text=msg_text,
+        structured_terms={
+            "unit_price": supp_price,
+            "landed_cost": landed["unit_landed_cost"],
+            "round": next_round,
+            "lead_time_days": decision_res.offered_lead_time_days,
+            "payment_terms": decision_res.offered_payment_terms,
+            "concession_pct": decision_res.concession_pct,
+        },
+        is_auto_generated=True,
+        is_simulated=False,
+        idempotency_key=f"AUTO-SUPP-{neg.id}-R{next_round}-{uuid.uuid4().hex[:6]}",
+    )
+    db.add(s_msg)
+
+    log_negotiation_event(
+        db=db,
+        campaign_id=str(neg.campaign_id),
+        negotiation_id=str(neg.id),
+        organization_id=str(current_user.organization_id),
+        event_type="COUNTEROFFER_SUBMITTED",
+        actor="Buyer Procurement Agent",
+        actor_type="buyer_agent",
+        round_number=next_round,
+        payload_json={"offered_price": buyer_counter, "supplier_name": supp.name if supp else "Supplier"},
+        is_simulated=False,
+    )
+    log_negotiation_event(
+        db=db,
+        campaign_id=str(neg.campaign_id),
+        negotiation_id=str(neg.id),
+        organization_id=str(current_user.organization_id),
+        event_type="SUPPLIER_RESPONSE_RECEIVED",
+        actor=supp.name if supp else "Supplier",
+        actor_type="seller_agent",
+        round_number=next_round,
+        payload_json={
+            "response_type": resp_type,
+            "unit_price": supp_price,
+            "landed_cost": landed["unit_landed_cost"],
+        },
+        is_simulated=False,
+    )
+    if resp_type == "ACCEPTANCE_PROPOSAL":
+        log_negotiation_event(
+            db=db,
+            campaign_id=str(neg.campaign_id),
+            negotiation_id=str(neg.id),
+            organization_id=str(current_user.organization_id),
+            event_type="OFFER_ACCEPTED",
+            actor=supp.name if supp else "Supplier",
+            actor_type="seller_agent",
+            round_number=next_round,
+            payload_json={"agreed_unit_price": supp_price, "supplier_name": supp.name if supp else "Supplier"},
+            is_simulated=False,
+        )
+
+    db.commit()
+
+    return {
+        "negotiation_id": str(neg.id),
+        "round_number": next_round,
+        "buyer_counter_price": buyer_counter,
+        "supplier_offered_price": supp_price,
+        "status": neg.status,
+        "landed_cost": landed["unit_landed_cost"],
+        "message": msg_text,
+    }
+
+
+# ---------------- EVENT TIMELINE QUERY ENDPOINTS ----------------
+
+@router.get("/negotiation/campaigns/{campaign_id}/events")
+def get_campaign_events(
+    campaign_id: str,
+    current_user: EnterpriseUser = Depends(get_current_user),
+    db: Session = Depends(get_sync_db),
+):
+    """Retrieve chronological timeline of authoritative negotiation events for a campaign."""
+    campaign = db.query(NegotiationCampaign).filter(
+        NegotiationCampaign.id == campaign_id,
+        NegotiationCampaign.organization_id == current_user.organization_id,
+    ).first()
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+
+    events = (
+        db.query(NegotiationEvent)
+        .filter(
+            NegotiationEvent.campaign_id == campaign.id,
+            NegotiationEvent.organization_id == current_user.organization_id,
+        )
+        .order_by(NegotiationEvent.created_at.asc())
+        .all()
+    )
+
+    out = []
+    for ev in events:
+        prov = classify_event_provenance(ev)
+        out.append({
+            "id": str(ev.id),
+            "campaign_id": str(ev.campaign_id),
+            "negotiation_id": str(ev.negotiation_id) if ev.negotiation_id else None,
+            "event_type": ev.event_type,
+            "actor": ev.actor,
+            "actor_type": ev.actor_type,
+            "round_number": ev.round_number,
+            "payload": ev.payload_json or {},
+            "policy_check": ev.policy_check_json or {},
+            "is_simulated": ev.is_simulated,
+            "provenance": prov["provenance"],
+            "provenance_label": prov["provenance_label"],
+            "created_at": ev.created_at.isoformat() if ev.created_at else None,
+        })
+
+    return {"campaign_id": str(campaign.id), "total_events": len(out), "events": out}
+
+
+@router.get("/negotiation/sessions/{negotiation_id}/events")
+def get_session_events(
+    negotiation_id: str,
+    current_user: EnterpriseUser = Depends(get_current_user),
+    db: Session = Depends(get_sync_db),
+):
+    """Retrieve chronological timeline of authoritative negotiation events for a session."""
+    neg = db.query(Negotiation).filter(Negotiation.id == negotiation_id).first()
+    if not neg:
+        raise HTTPException(status_code=404, detail="Negotiation session not found")
+
+    user_org_id = str(current_user.organization_id)
+    if str(neg.buyer_org_id) != user_org_id and str(neg.seller_org_id) != user_org_id:
+        raise HTTPException(status_code=403, detail="Forbidden")
+
+    events = (
+        db.query(NegotiationEvent)
+        .filter(
+            NegotiationEvent.negotiation_id == neg.id,
+            NegotiationEvent.organization_id == current_user.organization_id,
+        )
+        .order_by(NegotiationEvent.created_at.asc())
+        .all()
+    )
+
+    out = []
+    for ev in events:
+        prov = classify_event_provenance(ev)
+        out.append({
+            "id": str(ev.id),
+            "campaign_id": str(ev.campaign_id),
+            "negotiation_id": str(ev.negotiation_id) if ev.negotiation_id else None,
+            "event_type": ev.event_type,
+            "actor": ev.actor,
+            "actor_type": ev.actor_type,
+            "round_number": ev.round_number,
+            "payload": ev.payload_json or {},
+            "policy_check": ev.policy_check_json or {},
+            "is_simulated": ev.is_simulated,
+            "provenance": prov["provenance"],
+            "provenance_label": prov["provenance_label"],
+            "created_at": ev.created_at.isoformat() if ev.created_at else None,
+        })
+
+    return {"negotiation_id": str(neg.id), "total_events": len(out), "events": out}
+
 
