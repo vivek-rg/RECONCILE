@@ -247,7 +247,7 @@ def list_sourcing_components(
         )
 
         results.append({
-            "id": str(comp.id),
+            "id": comp.id,
             "name": comp.name,
             "category": comp.category,
             "sku": comp.sku,
@@ -455,8 +455,8 @@ def search_and_compare_suppliers(
 
         # Build supplier comparison item (strictly scrubbed of seller private margins!)
         supplier_result = {
-            "supplier_id": str(supp.id),
-            "catalog_item_id": str(cat_item.id),
+            "supplier_id": supp.id,
+            "catalog_item_id": cat_item.id,
             "supplier_name": supp.name,
             "category": supp.category,
             "tier": supp.tier,
@@ -508,7 +508,7 @@ def search_and_compare_suppliers(
             "is_eligible": is_eligible,
             "exclusion_reasons": exclusion_reasons,
             "risk_warnings": risk_warnings,
-            "is_shortlisted": str(supp.id) in shortlisted_supp_ids,
+            "is_shortlisted": supp.id in shortlisted_supp_ids,
         }
 
         if is_eligible:
@@ -523,7 +523,7 @@ def search_and_compare_suppliers(
 
     return {
         "component": {
-            "id": str(target_comp.id),
+            "id": target_comp.id,
             "name": target_comp.name,
             "category": target_comp.category,
             "sku": target_comp.sku,
@@ -631,7 +631,7 @@ def get_supplier_product_detail(
     # Sanitize response (NO private seller fields!)
     return {
         "supplier": {
-            "id": str(supp.id),
+            "id": supp.id,
             "name": supp.name,
             "category": supp.category,
             "tier": supp.tier,
@@ -652,14 +652,14 @@ def get_supplier_product_detail(
             "data_provenance": supp.data_provenance,
         },
         "component": {
-            "id": str(comp.id),
+            "id": comp.id,
             "name": comp.name,
             "category": comp.category,
             "sku": comp.sku,
             "specifications": comp.specifications_json or {},
         },
         "product": {
-            "catalog_item_id": str(cat_item.id),
+            "catalog_item_id": cat_item.id,
             "model_number": cat_item.model_number,
             "manufacturer_name": cat_item.manufacturer_name or supp.name,
             "quality_grade": cat_item.quality_grade,
@@ -723,10 +723,10 @@ def get_component_commercial_layers(
         baseline_type = "contracted_price"
         baseline_supplier = supp_name
         layer1_contract = {
-            "contract_id": str(contract.id),
+            "contract_id": contract.id,
             "contract_number": contract.contract_number,
             "title": contract.title,
-            "supplier_id": str(contract.supplier_profile_id),
+            "supplier_id": contract.supplier_profile_id,
             "supplier_name": supp_name,
             "contracted_unit_price": contract.contracted_unit_price,
             "volume_commitment": contract.volume_commitment,
@@ -805,7 +805,7 @@ def get_component_commercial_layers(
         prices.append(eff_unit)
         diff_vs_baseline = round(baseline_price - eff_unit, 2)
         market_comparisons.append({
-            "supplier_id": str(sp.id),
+            "supplier_id": sp.id,
             "supplier_name": sp.name,
             "tier": sp.tier,
             "origin_location": f"{sp.city}, {sp.state}" if sp.city and sp.state else sp.location,
@@ -836,7 +836,7 @@ def get_component_commercial_layers(
     return {
         "status": "ok",
         "component": {
-            "id": str(comp.id),
+            "id": comp.id,
             "name": comp.name,
             "sku": comp.sku,
             "category": comp.category,
@@ -1025,8 +1025,8 @@ def generate_top_recommendations(
         )
 
         evaluated_rankings.append({
-            "supplier_id": str(s.id),
-            "catalog_item_id": str(ci.id),
+            "supplier_id": s.id,
+            "catalog_item_id": ci.id,
             "supplier_name": s.name,
             "category": s.category,
             "tier": s.tier,
@@ -1096,10 +1096,10 @@ def generate_top_recommendations(
         baseline_type = "contracted_price"
         baseline_supplier = supp_name
         contract_info = {
-            "contract_id": str(active_contract.id),
+            "contract_id": active_contract.id,
             "contract_number": active_contract.contract_number,
             "title": active_contract.title,
-            "supplier_id": str(active_contract.supplier_profile_id),
+            "supplier_id": active_contract.supplier_profile_id,
             "supplier_name": supp_name,
             "contracted_unit_price": active_contract.contracted_unit_price,
             "volume_commitment": active_contract.volume_commitment,
@@ -1229,7 +1229,7 @@ Top Recommended Suppliers:
 
     return {
         "component": {
-            "id": str(comp.id),
+            "id": comp.id,
             "name": comp.name,
             "category": comp.category,
             "sku": comp.sku,
@@ -1568,7 +1568,7 @@ def list_buyer_shortlists(
         cat_item = db.query(SupplierCatalogItem).filter(SupplierCatalogItem.id == sl.catalog_item_id).first() if sl.catalog_item_id else None
 
         results.append({
-            "id": str(sl.id),
+            "id": sl.id,
             "component_id": sl.component_id,
             "component_name": comp.name if comp else "Unknown Component",
             "supplier_id": sl.supplier_profile_id,
@@ -1604,7 +1604,7 @@ def add_to_shortlist(
     if existing:
         existing.notes = req.notes
         db.commit()
-        return {"status": "updated", "id": str(existing.id)}
+        return {"status": "updated", "id": existing.id}
 
     new_sl = BuyerShortlist(
         id=str(uuid.uuid4()),
@@ -1617,7 +1617,7 @@ def add_to_shortlist(
     )
     db.add(new_sl)
     db.commit()
-    return {"status": "created", "id": str(new_sl.id)}
+    return {"status": "created", "id": new_sl.id}
 
 
 @router.delete("/shortlist/{supplier_id}")

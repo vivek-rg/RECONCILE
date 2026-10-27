@@ -130,13 +130,13 @@ async def get_dashboard_summary(db: AsyncSession = Depends(get_async_db)):
         select(func.count(SupplierDisruptionAlert.id))
         .where(SupplierDisruptionAlert.status.in_(["open", "investigating", "mitigating"]))
     )
-    open_events = int(alerts_count_res.scalar() or 0)
+    open_events = alerts_count_res.scalar() or 0
 
     pending_res = await db.execute(
         select(func.count(DecisionLedger.id))
         .where(DecisionLedger.final_decision.in_(["PROPOSED", "pending_review", "requires_approval"]))
     )
-    pending_approvals = int(pending_res.scalar() or 0)
+    pending_approvals = pending_res.scalar() or 0
 
     return DashboardSummaryResponse(
         total_suppliers=total_suppliers,
@@ -167,16 +167,16 @@ def get_enterprise_kpis(
 
     # Pre-fetch lookup caches in single roundtrips
     all_components_list = db.query(Component).all()
-    all_components = {str(c.id): c for c in all_components_list}
+    all_components = {c.id: c for c in all_components_list}
     all_suppliers_list = db.query(SupplierProfile).all()
-    all_suppliers = {str(s.id): s for s in all_suppliers_list}
+    all_suppliers = {s.id: s for s in all_suppliers_list}
 
     # Supplier Catalog items grouped by component_id
     catalog_by_comp: Dict[str, List[SupplierCatalogItem]] = {}
     catalog_by_supp: Dict[str, SupplierCatalogItem] = {}
     for item in db.query(SupplierCatalogItem).filter(SupplierCatalogItem.is_active == True).all():
-        catalog_by_comp.setdefault(str(item.component_id), []).append(item)
-        catalog_by_supp.setdefault(str(item.supplier_profile_id), item)
+        catalog_by_comp.setdefault(item.component_id, []).append(item)
+        catalog_by_supp.setdefault(item.supplier_profile_id, item)
 
     # Active Contracts for buyer
     active_contracts: Dict[str, EnterpriseContract] = {}
@@ -186,12 +186,12 @@ def get_enterprise_kpis(
             EnterpriseContract.status.in_(["active", "expiring_soon"]),
         ).all()
         for c in contracts_q:
-            active_contracts[str(c.component_id)] = c
+            active_contracts[c.component_id] = c
 
     # Quotations by RFQ ID
     all_quotations: Dict[str, List[Quotation]] = {}
     for q in db.query(Quotation).all():
-        all_quotations.setdefault(str(q.rfq_id), []).append(q)
+        all_quotations.setdefault(q.rfq_id, []).append(q)
 
     # 1. Base Purchase Orders Query (Tenant Isolated)
     all_buyer_pos: List[EnterprisePurchaseOrder] = []
@@ -219,7 +219,7 @@ def get_enterprise_kpis(
     if category and category not in ("All", "All Components"):
         active_pos = [
             po for po in period_pos
-            if getattr(all_components.get(str(po.component_id)), "category", None) == category
+            if getattr(all_components.get(po.component_id), "category", None) == category
         ]
 
     # Calculate Previous Period Spend for Trend Analysis
@@ -229,7 +229,7 @@ def get_enterprise_kpis(
             if po.created_at:
                 po_time = po.created_at if po.created_at.tzinfo else po.created_at.replace(tzinfo=timezone.utc)
                 if prev_start_dt <= po_time <= prev_end_dt:
-                    if not category or category in ("All", "All Components") or getattr(all_components.get(str(po.component_id)), "category", None) == category:
+                    if not category or category in ("All", "All Components") or getattr(all_components.get(po.component_id), "category", None) == category:
                         prev_period_spend += po.total_amount
 
     # Financial Aggregations
@@ -258,12 +258,12 @@ def get_enterprise_kpis(
     supplier_spend: Dict[str, float] = {}
 
     for po in active_pos:
-        comp = all_components.get(str(po.component_id))
+        comp = all_components.get(po.component_id)
         cat = comp.category if comp else "Hardware"
         cat_spend[cat] = cat_spend.get(cat, 0.0) + po.total_amount
         cat_po_counts[cat] = cat_po_counts.get(cat, 0) + 1
 
-        sid = str(po.supplier_profile_id)
+        sid = po.supplier_profile_id
         supplier_spend[sid] = supplier_spend.get(sid, 0.0) + po.total_amount
 
     category_colors = {
@@ -360,17 +360,17 @@ def get_enterprise_kpis(
     sourcing_pipeline = []
     potential_savings = 0.0
     for r in rfqs:
-        comp = all_components.get(str(r.component_id))
-        quotes = all_quotations.get(str(r.id), [])
+        comp = all_components.get(r.component_id)
+        quotes = all_quotations.get(r.id, [])
         if quotes and r.target_price:
             best_quote_price = min(q.unit_price for q in quotes)
             if best_quote_price < r.target_price:
                 potential_savings += (r.target_price - best_quote_price) * r.target_quantity
 
         sourcing_pipeline.append({
-            "rfq_id": str(r.id),
+            "rfq_id": r.id,
             "rfq_number": r.rfq_number,
-            "component_id": str(r.component_id),
+            "component_id": r.component_id,
             "component_name": comp.name if comp else "Smartphone Component",
             "category": comp.category if comp else "Hardware",
             "target_quantity": r.target_quantity,
@@ -399,7 +399,7 @@ def get_enterprise_kpis(
         if category and category not in ("All", "All Components") and comp.category != category:
             continue
 
-        cid = str(comp.id)
+        cid = comp.id
         # Contracted supplier and commitment
         ctr = active_contracts.get(cid)
         contracted_supplier_name = "Not yet contracted"
@@ -409,7 +409,7 @@ def get_enterprise_kpis(
         contract_number = None
 
         if ctr:
-            c_supp = all_suppliers.get(str(ctr.supplier_profile_id))
+            c_supp = all_suppliers.get(ctr.supplier_profile_id)
             contracted_supplier_name = c_supp.name if c_supp else "Contracted Partner"
             contracted_unit_price = ctr.contracted_unit_price
             contracted_qty = ctr.volume_commitment
@@ -417,7 +417,7 @@ def get_enterprise_kpis(
             contract_number = ctr.contract_number
 
         # Purchase Orders for this component
-        comp_pos = [po for po in all_buyer_pos if str(po.component_id) == cid]
+        comp_pos = [po for po in all_buyer_pos if po.component_id == cid]
         purchased_qty = sum(po.quantity for po in comp_pos)
         received_qty = sum(po.quantity for po in comp_pos if po.status == "delivered")
         total_comp_po_val = sum(po.total_amount for po in comp_pos)
@@ -439,7 +439,7 @@ def get_enterprise_kpis(
         if cat_items:
             best_cat_item = min(cat_items, key=lambda x: x.unit_price)
             latest_quoted_price = best_cat_item.unit_price
-            alt_supp = all_suppliers.get(str(best_cat_item.supplier_profile_id))
+            alt_supp = all_suppliers.get(best_cat_item.supplier_profile_id)
             comparison_supplier_name = alt_supp.name if alt_supp else "Market Benchmark"
 
             # Benchmark baseline is contracted price if available, else component target unit price
@@ -512,13 +512,13 @@ def get_enterprise_kpis(
     # 10. RECENT PROCUREMENT ACTIVITY (Authoritative POs)
     recent_activity_list = []
     for po in all_buyer_pos[:8]:
-        comp = all_components.get(str(po.component_id))
-        supp = all_suppliers.get(str(po.supplier_profile_id))
+        comp = all_components.get(po.component_id)
+        supp = all_suppliers.get(po.supplier_profile_id)
         recent_activity_list.append({
             "po_number": po.po_number,
-            "component_id": str(po.component_id),
+            "component_id": po.component_id,
             "component": comp.name if comp else "Hardware Component",
-            "supplier_id": str(po.supplier_profile_id),
+            "supplier_id": po.supplier_profile_id,
             "supplier": supp.name if supp else "Supplier Partner",
             "quantity": po.quantity,
             "unit_price": po.unit_price,
@@ -532,7 +532,7 @@ def get_enterprise_kpis(
     # 11. TOP DISPLAY SUPPLIERS (MCDA Evaluation from live database)
     top_display_suppliers = []
     display_comps = [c for c in all_components_list if c.category in ("Display", "Display Modules")]
-    disp_cid = str(display_comps[0].id) if display_comps else None
+    disp_cid = display_comps[0].id if display_comps else None
 
     evaluated_suppliers = []
     for s in suppliers:
@@ -541,11 +541,11 @@ def get_enterprise_kpis(
         cat_item = None
         if disp_cid:
             for item in catalog_by_comp.get(disp_cid, []):
-                if str(item.supplier_profile_id) == str(s.id):
+                if item.supplier_profile_id == s.id:
                     cat_item = item
                     break
         if not cat_item:
-            cat_item = catalog_by_supp.get(str(s.id))
+            cat_item = catalog_by_supp.get(s.id)
 
         unit_p = cat_item.unit_price if cat_item else 850.0
         lead_t = cat_item.lead_time_days if cat_item else 7
@@ -554,7 +554,7 @@ def get_enterprise_kpis(
         score = round((s.reliability_score * 35.0) + ((s.quality_rating / 100.0) * 35.0) + 25.0, 1)
 
         evaluated_suppliers.append({
-            "id": str(s.id),
+            "id": s.id,
             "name": s.name,
             "location": f"{s.city}, {s.state}" if s.city and s.state else s.location,
             "score": score,
@@ -609,12 +609,12 @@ def get_enterprise_kpis(
     for d in alerts_query:
         supp_name = "Supply Chain Network"
         if d.supplier_id:
-            s_obj = all_suppliers.get(str(d.supplier_id))
+            s_obj = all_suppliers.get(d.supplier_id)
             if s_obj:
                 supp_name = f"{s_obj.name} • {s_obj.location}"
 
         item = {
-            "id": str(d.id),
+            "id": d.id,
             "severity": d.severity.capitalize(),
             "title": d.title,
             "subtitle": supp_name,
@@ -643,13 +643,13 @@ def get_enterprise_kpis(
         })
 
     for r in rfqs[:3]:
-        quotes = all_quotations.get(str(r.id), [])
+        quotes = all_quotations.get(r.id, [])
         if quotes and r.status in ("sent", "quoted", "responded", "open"):
             best_q = min(quotes, key=lambda x: x.unit_price)
-            supp = all_suppliers.get(str(best_q.supplier_profile_id))
+            supp = all_suppliers.get(best_q.supplier_profile_id)
             supp_name = supp.name if supp else "Vendor"
             recommended_actions.append({
-                "id": f"act-rfq-{str(r.id)[:8]}",
+                "id": f"act-rfq-{r.id[:8]}",
                 "title": f"Review {len(quotes)} Quotations for {r.rfq_number}",
                 "description": f"Best bid: ₹{best_q.unit_price} by {supp_name} (Target: ₹{r.target_price}). Ready for award.",
                 "priority": "high",
@@ -748,8 +748,8 @@ def get_kpi_drilldown(
     start_dt, end_dt, _, _, period_label = parse_period_date_range(period)
 
     # Pre-fetch lookup caches
-    all_components = {str(c.id): c for c in db.query(Component).all()}
-    all_suppliers = {str(s.id): s for s in db.query(SupplierProfile).all()}
+    all_components = {c.id: c for c in db.query(Component).all()}
+    all_suppliers = {s.id: s for s in db.query(SupplierProfile).all()}
 
     # Base POs
     pos_q = db.query(EnterprisePurchaseOrder).filter(EnterprisePurchaseOrder.buyer_org_id == buyer_org_id)
@@ -758,7 +758,7 @@ def get_kpi_drilldown(
     pos = pos_q.order_by(desc(EnterprisePurchaseOrder.created_at)).all()
 
     if category and category not in ("All", "All Components"):
-        pos = [p for p in pos if getattr(all_components.get(str(p.component_id)), "category", None) == category]
+        pos = [p for p in pos if getattr(all_components.get(p.component_id), "category", None) == category]
 
     contributing_records: List[Dict[str, Any]] = []
     total_val = 0.0
@@ -772,11 +772,11 @@ def get_kpi_drilldown(
         definition = "Total financial commitment committed through enterprise purchase orders within the reporting window."
         formula = "∑ (Purchase Order Quantity × Unit Price) for all POs in period"
         for p in pos:
-            comp = all_components.get(str(p.component_id))
-            supp = all_suppliers.get(str(p.supplier_profile_id))
+            comp = all_components.get(p.component_id)
+            supp = all_suppliers.get(p.supplier_profile_id)
             total_val += p.total_amount
             contributing_records.append({
-                "record_id": str(p.id),
+                "record_id": p.id,
                 "record_number": p.po_number,
                 "entity_name": comp.name if comp else "Component",
                 "partner_name": supp.name if supp else "Supplier",
@@ -796,11 +796,11 @@ def get_kpi_drilldown(
         formula = "∑ (PO Total Amount) where status ∈ ['approved', 'acknowledged', 'in_transit', 'pending_approval']"
         open_pos = [p for p in pos if p.status in ("approved", "acknowledged", "in_transit", "pending_approval")]
         for p in open_pos:
-            comp = all_components.get(str(p.component_id))
-            supp = all_suppliers.get(str(p.supplier_profile_id))
+            comp = all_components.get(p.component_id)
+            supp = all_suppliers.get(p.supplier_profile_id)
             total_val += p.total_amount
             contributing_records.append({
-                "record_id": str(p.id),
+                "record_id": p.id,
                 "record_number": p.po_number,
                 "entity_name": comp.name if comp else "Component",
                 "partner_name": supp.name if supp else "Supplier",
@@ -820,11 +820,11 @@ def get_kpi_drilldown(
         formula = "∑ (PO Total Amount) where status == 'delivered'"
         del_pos = [p for p in pos if p.status == "delivered"]
         for p in del_pos:
-            comp = all_components.get(str(p.component_id))
-            supp = all_suppliers.get(str(p.supplier_profile_id))
+            comp = all_components.get(p.component_id)
+            supp = all_suppliers.get(p.supplier_profile_id)
             total_val += p.total_amount
             contributing_records.append({
-                "record_id": str(p.id),
+                "record_id": p.id,
                 "record_number": p.po_number,
                 "entity_name": comp.name if comp else "Component",
                 "partner_name": supp.name if supp else "Supplier",
@@ -849,7 +849,7 @@ def get_kpi_drilldown(
         for r in recons:
             total_val += r.actual_invoiced_amount
             contributing_records.append({
-                "record_id": str(r.id),
+                "record_id": r.id,
                 "record_number": r.reconciliation_id,
                 "entity_name": f"Invoice #{r.invoice_number}",
                 "partner_name": "Audited Supplier Invoice",
@@ -871,10 +871,10 @@ def get_kpi_drilldown(
         active_rfqs = [r for r in rfq_list if r.status in ("open", "sent", "under_review", "quoted", "negotiating", "responded")]
         total_val = float(len(active_rfqs))
         for r in active_rfqs:
-            comp = all_components.get(str(r.component_id))
+            comp = all_components.get(r.component_id)
             target_amount = (r.target_price or 0.0) * (r.target_quantity or 0.0)
             contributing_records.append({
-                "record_id": str(r.id),
+                "record_id": r.id,
                 "record_number": r.rfq_number,
                 "entity_name": comp.name if comp else "Component",
                 "partner_name": "Multi-Supplier Solicitations",
@@ -896,7 +896,7 @@ def get_kpi_drilldown(
         total_val = float(len(supps))
         for s in supps:
             contributing_records.append({
-                "record_id": str(s.id),
+                "record_id": s.id,
                 "record_number": s.tier,
                 "entity_name": s.name,
                 "partner_name": f"{s.city}, {s.state}",
@@ -916,11 +916,11 @@ def get_kpi_drilldown(
         definition = f"Authoritative ledger records contributing to metric '{metric_id}'."
         formula = "Standard ledger query"
         for p in pos[:20]:
-            comp = all_components.get(str(p.component_id))
-            supp = all_suppliers.get(str(p.supplier_profile_id))
+            comp = all_components.get(p.component_id)
+            supp = all_suppliers.get(p.supplier_profile_id)
             total_val += p.total_amount
             contributing_records.append({
-                "record_id": str(p.id),
+                "record_id": p.id,
                 "record_number": p.po_number,
                 "entity_name": comp.name if comp else "Component",
                 "partner_name": supp.name if supp else "Supplier",
@@ -974,7 +974,7 @@ def get_component_commercial_360(
     org = db.query(Organization).filter(Organization.id == current_user.organization_id).first()
     buyer_org_id = org.id if org and org.type == "buyer" else None
 
-    all_suppliers = {str(s.id): s for s in db.query(SupplierProfile).all()}
+    all_suppliers = {s.id: s for s in db.query(SupplierProfile).all()}
 
     # 1. Active Contract
     contract_data = None
@@ -989,12 +989,12 @@ def get_component_commercial_360(
             .first()
         )
         if ctr:
-            s_obj = all_suppliers.get(str(ctr.supplier_profile_id))
+            s_obj = all_suppliers.get(ctr.supplier_profile_id)
             contract_data = {
-                "contract_id": str(ctr.id),
+                "contract_id": ctr.id,
                 "contract_number": ctr.contract_number,
                 "title": ctr.title,
-                "supplier_id": str(ctr.supplier_profile_id),
+                "supplier_id": ctr.supplier_profile_id,
                 "supplier_name": s_obj.name if s_obj else "Contracted Partner",
                 "contracted_unit_price": ctr.contracted_unit_price,
                 "contracted_unit_price_formatted": format_inr(ctr.contracted_unit_price),
@@ -1022,7 +1022,7 @@ def get_component_commercial_360(
             .all()
         )
         for po in pos:
-            supp = all_suppliers.get(str(po.supplier_profile_id))
+            supp = all_suppliers.get(po.supplier_profile_id)
             po_list.append({
                 "po_number": po.po_number,
                 "supplier_name": supp.name if supp else "Supplier",
@@ -1073,13 +1073,13 @@ def get_component_commercial_360(
         .all()
     )
 
-    contract_unit_p = contract_data["contracted_unit_price"] if contract_data else comp.target_unit_price
+    contract_unit_p: Optional[float] = float(contract_data["contracted_unit_price"]) if (contract_data and contract_data.get("contracted_unit_price") is not None) else (float(comp.target_unit_price) if comp.target_unit_price else None)
     alternatives = []
     for ci, sp in catalog_items:
-        diff = round(contract_unit_p - ci.unit_price, 2) if contract_unit_p else 0.0
-        pct = round((diff / contract_unit_p) * 100, 2) if contract_unit_p and contract_unit_p > 0 else 0.0
+        diff = round(contract_unit_p - ci.unit_price, 2) if contract_unit_p is not None else 0.0
+        pct = round((diff / contract_unit_p) * 100, 2) if (contract_unit_p is not None and contract_unit_p > 0) else 0.0
         alternatives.append({
-            "supplier_id": str(sp.id),
+            "supplier_id": sp.id,
             "supplier_name": sp.name,
             "tier": sp.tier,
             "location": f"{sp.city}, {sp.state}" if sp.city and sp.state else sp.location,
@@ -1115,9 +1115,9 @@ def get_component_commercial_360(
     if buyer_org_id:
         negs = db.query(Negotiation).filter(Negotiation.buyer_org_id == buyer_org_id, Negotiation.component_id == comp.id).all()
         for n in negs:
-            supp = all_suppliers.get(str(n.supplier_profile_id))
+            supp = all_suppliers.get(n.supplier_profile_id)
             negotiation_items.append({
-                "negotiation_id": str(n.id),
+                "negotiation_id": n.id,
                 "supplier_name": supp.name if supp else "Supplier",
                 "status": n.status,
                 "target_price": n.target_unit_price,
@@ -1129,7 +1129,7 @@ def get_component_commercial_360(
     return {
         "status": "ok",
         "component": {
-            "id": str(comp.id),
+            "id": comp.id,
             "name": comp.name,
             "sku": comp.sku,
             "category": comp.category,
