@@ -2,7 +2,7 @@
 
 from typing import List, Optional, Dict, Any, TYPE_CHECKING
 from datetime import datetime, timezone
-from sqlalchemy import String, DateTime, JSON, ForeignKey
+from sqlalchemy import String, DateTime, JSON, ForeignKey, Uuid
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -20,7 +20,7 @@ class DisruptionEvent(Base, UUIDMixin):
     """External or internal trigger event (severe weather, price shock, shipment delay, demand surge)."""
     __tablename__ = "disruption_events"
 
-    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    title: Mapped[str] = mapped_column(String(255), default="Supply Chain Disruption Alert", nullable=False)
     # event_type: 'price_shock' | 'disruption' | 'demand_surge' | 'capacity_shortage' | 'lead_time_spike' | 'logistics_hike' | 'new_supplier'
     event_type: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
     # severity: 'critical' | 'high' | 'medium' | 'low'
@@ -47,9 +47,9 @@ class DisruptionEvent(Base, UUIDMixin):
 
     @source.setter
     def source(self, value: str):
-        if self.parameters is None:
-            self.parameters = {}
-        self.parameters["source"] = value
+        params = dict(self.parameters or {})
+        params["source"] = value
+        self.parameters = params
 
     @property
     def detected_at(self) -> datetime:
@@ -65,9 +65,9 @@ class DisruptionEvent(Base, UUIDMixin):
 
     @data_provenance.setter
     def data_provenance(self, value: str):
-        if self.parameters is None:
-            self.parameters = {}
-        self.parameters["data_provenance"] = value
+        params = dict(self.parameters or {})
+        params["data_provenance"] = value
+        self.parameters = params
 
     @property
     def location_lat(self) -> Optional[float]:
@@ -75,9 +75,9 @@ class DisruptionEvent(Base, UUIDMixin):
 
     @location_lat.setter
     def location_lat(self, value: Optional[float]):
-        if self.parameters is None:
-            self.parameters = {}
-        self.parameters["lat"] = value
+        params = dict(self.parameters or {})
+        params["lat"] = value
+        self.parameters = params
 
     @property
     def location_lng(self) -> Optional[float]:
@@ -85,9 +85,9 @@ class DisruptionEvent(Base, UUIDMixin):
 
     @location_lng.setter
     def location_lng(self, value: Optional[float]):
-        if self.parameters is None:
-            self.parameters = {}
-        self.parameters["lng"] = value
+        params = dict(self.parameters or {})
+        params["lng"] = value
+        self.parameters = params
 
     @property
     def radius_km(self) -> float:
@@ -95,9 +95,9 @@ class DisruptionEvent(Base, UUIDMixin):
 
     @radius_km.setter
     def radius_km(self, value: float):
-        if self.parameters is None:
-            self.parameters = {}
-        self.parameters["radius_km"] = value
+        params = dict(self.parameters or {})
+        params["radius_km"] = value
+        self.parameters = params
 
     @property
     def raw_payload_json(self) -> Dict[str, Any]:
@@ -105,10 +105,10 @@ class DisruptionEvent(Base, UUIDMixin):
 
     @raw_payload_json.setter
     def raw_payload_json(self, value: Dict[str, Any]):
-        if self.parameters is None:
-            self.parameters = {}
+        params = dict(self.parameters or {})
         if isinstance(value, dict):
-            self.parameters.update(value)
+            params.update(value)
+        self.parameters = params
 
     @property
     def updated_at(self) -> datetime:
@@ -135,10 +135,10 @@ class AffectedOrder(Base, UUIDMixin):
     __tablename__ = "affected_orders"
 
     disruption_event_id: Mapped[Optional[str]] = mapped_column(
-        String(36), ForeignKey("disruption_events.id", ondelete="CASCADE"), nullable=True, index=True
+        Uuid(as_uuid=False), ForeignKey("disruption_events.id", ondelete="CASCADE"), nullable=True, index=True
     )
     purchase_order_id: Mapped[Optional[str]] = mapped_column(
-        String(36), ForeignKey("purchase_orders.id", ondelete="CASCADE"), nullable=True, index=True
+        Uuid(as_uuid=False), ForeignKey("purchase_orders.id", ondelete="CASCADE"), nullable=True, index=True
     )
     impact_value: Mapped[float] = mapped_column(default=0.0)
     status: Mapped[str] = mapped_column(String(50), default="identified")

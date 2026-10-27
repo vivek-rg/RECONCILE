@@ -48,7 +48,9 @@ def ingest_disruption_feed_item(item: Dict[str, Any], db: Optional[Session] = No
 
     try:
         now = datetime.now(timezone.utc)
+        event_title = item.get("title") or f"{item.get('type', 'disruption').replace('_', ' ').title()} Alert"
         event = DisruptionEvent(
+            title=event_title,
             type=item.get("type", "disruption"),
             severity=item.get("severity", "high"),
             source=item.get("source", "curated_logistics_feed"),

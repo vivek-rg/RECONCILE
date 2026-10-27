@@ -17,9 +17,14 @@ from app.db.session import SessionLocal
 @pytest.fixture(scope="session", autouse=True)
 def setup_test_database():
     """Ensure database is seeded before running test suite."""
+    import app.models
+    import app.models.enterprise
+    import app.models.disruption_alert
+    from sqlalchemy import text
+
+    Base.metadata.create_all(bind=sync_engine, checkfirst=True)
     is_sqlite = "sqlite" in str(sync_engine.url)
     if is_sqlite:
-        Base.metadata.create_all(bind=sync_engine)
         seed_synthetic_data()
         load_real_suppliers()
         db = SessionLocal()
@@ -29,6 +34,12 @@ def setup_test_database():
             seed_phase2_marketplace()
         finally:
             db.close()
+    else:
+        with sync_engine.connect() as conn:
+            cnt = conn.execute(text("SELECT COUNT(*) FROM suppliers")).scalar() or 0
+        if cnt == 0:
+            seed_synthetic_data()
+            load_real_suppliers()
 
 
 @pytest_asyncio.fixture

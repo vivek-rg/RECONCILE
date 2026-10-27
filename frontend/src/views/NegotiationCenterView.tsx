@@ -186,7 +186,14 @@ export const NegotiationCenterView: React.FC<NegotiationCenterViewProps> = () =>
           const sId = selectedNodeSession.negotiation_id || selectedNodeSession.id;
           const msgRes = await api.getNegotiationMessages(sId);
           if (msgRes && msgRes.messages) {
-            setSessionMessages(msgRes.messages);
+            const seen = new Set<string>();
+            const deduped = msgRes.messages.filter((m: any) => {
+              const k = m.id || `${m.sender}-${m.timestamp}-${m.content?.substring(0, 20)}`;
+              if (seen.has(k)) return false;
+              seen.add(k);
+              return true;
+            });
+            setSessionMessages(deduped);
           }
         }
       } catch (err) {
@@ -268,7 +275,14 @@ export const NegotiationCenterView: React.FC<NegotiationCenterViewProps> = () =>
       if (showSpinner) setLoadingMessages(true);
       const res = await api.getNegotiationMessages(sessionId);
       if (res && res.messages) {
-        setSessionMessages(res.messages);
+        const seen = new Set<string>();
+        const deduped = res.messages.filter((m: any) => {
+          const k = m.id || `${m.sender}-${m.timestamp}-${m.content?.substring(0, 20)}`;
+          if (seen.has(k)) return false;
+          seen.add(k);
+          return true;
+        });
+        setSessionMessages(deduped);
       }
     } catch (err: any) {
       console.error('Failed to load negotiation messages:', err);

@@ -45,7 +45,9 @@ def process_webhook_event(payload: Dict[str, Any], db: Optional[Session] = None)
                     sp.price = round(sp.price * (1.0 + (price_change_pct / 100.0)), 2)
 
         # Create DisruptionEvent
+        supp_name = supplier.name if supplier else "Unknown Supplier"
         event = DisruptionEvent(
+            title=payload.get("title") or f"{event_type.replace('_', ' ').title()} Alert: {supp_name}",
             type=event_type,
             severity=severity,
             source=source,

@@ -1,11 +1,14 @@
 """Action SQLAlchemy model for tracking human and auto approvals."""
 
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, TYPE_CHECKING
 from datetime import datetime, timezone
-from sqlalchemy import String, ForeignKey, DateTime, JSON
+from sqlalchemy import String, ForeignKey, DateTime, JSON, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, UUIDMixin, TimestampMixin
+
+if TYPE_CHECKING:
+    from app.models.recommendation import Recommendation
 
 
 class Action(Base, UUIDMixin, TimestampMixin):
@@ -13,7 +16,7 @@ class Action(Base, UUIDMixin, TimestampMixin):
     __tablename__ = "actions"
 
     recommendation_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("recommendations.id", ondelete="CASCADE"), nullable=False, index=True
+        Uuid(as_uuid=False), ForeignKey("recommendations.id", ondelete="CASCADE"), nullable=False, index=True
     )
     # Status: 'pending' | 'approved' | 'rejected' | 'auto_approved' | 'executed' | 'failed'
     status: Mapped[str] = mapped_column(String(50), default="pending", nullable=False)

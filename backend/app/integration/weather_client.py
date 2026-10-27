@@ -89,6 +89,7 @@ async def poll_weather_signals(db: Optional[Session] = None, force_supplier_id: 
             if assessment["is_severe"] or assessment["severity"] in ["high", "critical"]:
                 now = datetime.now(timezone.utc)
                 event = DisruptionEvent(
+                    title=f"Severe Weather Alert: {supp.name} ({supp.location})",
                     type="disruption",
                     severity=assessment["severity"],
                     source="open_meteo",

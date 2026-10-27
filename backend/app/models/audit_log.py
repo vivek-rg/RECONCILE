@@ -1,11 +1,16 @@
 """AuditLog and RFQMessage SQLAlchemy models."""
 
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, TYPE_CHECKING
 from datetime import datetime, timezone
-from sqlalchemy import String, Float, ForeignKey, DateTime, JSON, Text
+from sqlalchemy import String, Float, ForeignKey, DateTime, JSON, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, UUIDMixin, TimestampMixin
+
+if TYPE_CHECKING:
+    from app.models.disruption_event import DisruptionEvent
+    from app.models.recommendation import Recommendation
+    from app.models.supplier import Supplier
 
 
 class AuditLog(Base, UUIDMixin, TimestampMixin):
@@ -13,13 +18,13 @@ class AuditLog(Base, UUIDMixin, TimestampMixin):
     __tablename__ = "audit_log"
 
     event_id: Mapped[Optional[str]] = mapped_column(
-        String(36), ForeignKey("disruption_events.id", ondelete="SET NULL"), nullable=True, index=True
+        Uuid(as_uuid=False), ForeignKey("disruption_events.id", ondelete="SET NULL"), nullable=True, index=True
     )
     recommendation_id: Mapped[Optional[str]] = mapped_column(
-        String(36), ForeignKey("recommendations.id", ondelete="SET NULL"), nullable=True, index=True
+        Uuid(as_uuid=False), ForeignKey("recommendations.id", ondelete="SET NULL"), nullable=True, index=True
     )
     action_id: Mapped[Optional[str]] = mapped_column(
-        String(36), ForeignKey("actions.id", ondelete="SET NULL"), nullable=True, index=True
+        Uuid(as_uuid=False), ForeignKey("actions.id", ondelete="SET NULL"), nullable=True, index=True
     )
     actor: Mapped[str] = mapped_column(String(100), default="SYSTEM", nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
@@ -37,10 +42,10 @@ class RFQMessage(Base, UUIDMixin, TimestampMixin):
     __tablename__ = "rfq_messages"
 
     recommendation_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("recommendations.id", ondelete="CASCADE"), nullable=False, index=True
+        Uuid(as_uuid=False), ForeignKey("recommendations.id", ondelete="CASCADE"), nullable=False, index=True
     )
     supplier_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("suppliers.id", ondelete="CASCADE"), nullable=False, index=True
+        Uuid(as_uuid=False), ForeignKey("suppliers.id", ondelete="CASCADE"), nullable=False, index=True
     )
     # Channel: 'whatsapp' | 'email' | 'manual'
     channel: Mapped[str] = mapped_column(String(50), default="whatsapp", nullable=False)

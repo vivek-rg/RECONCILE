@@ -93,7 +93,7 @@ def seed_synthetic_data():
         Base.metadata.create_all(bind=sync_engine)
         db.query(AuditLog).filter(AuditLog.actor == "SEED_SYNTHETIC").delete()
         db.query(AffectedOrder).delete()
-        db.query(DisruptionEvent).filter(DisruptionEvent.data_provenance == "synthetic").delete()
+        db.query(DisruptionEvent).filter(DisruptionEvent.status == "simulated").delete()
         db.query(PurchaseOrderItem).delete()
         db.query(PurchaseOrder).filter(PurchaseOrder.data_provenance == "synthetic").delete()
         db.query(Inventory).filter(Inventory.data_provenance == "synthetic").delete()
@@ -138,8 +138,10 @@ def seed_synthetic_data():
         # 4. Seed Supplier Products & Pricing / Lead-time matrix
         print("Generating supplier-product pricing, capacity and lead times...")
         base_prices = [18.50, 42.00, 34.00, 28.00, 15.00, 22.50, 19.80, 0.85, 45.00, 62.00]
-        
+        supp_sp_map: Dict[str, List[SupplierProduct]] = {}
+
         for supp in supplier_entities:
+            supp_sp_map[supp.id] = []
             # Each supplier produces 4 to 8 packaging SKUs
             assigned_prods = random.sample(product_entities, k=random.randint(5, 9))
             for prod in assigned_prods:
@@ -160,6 +162,7 @@ def seed_synthetic_data():
                     data_provenance="synthetic"
                 )
                 db.add(sp)
+                supp_sp_map[supp.id].append(sp)
 
             # Seed Contract
             contract = Contract(
@@ -193,6 +196,7 @@ def seed_synthetic_data():
         
         # Primary Houston supplier for the flagship storm scenario
         primary_houston = supplier_entities[0] # Gulf Coast Corrugated Packaging Co.
+        houston_sp_map = {sp.product_id: sp for sp in supp_sp_map.get(primary_houston.id, [])}
         
         # Create active POs on the Houston supplier
         for days_ago in [5, 12, 18]:
@@ -205,12 +209,10 @@ def seed_synthetic_data():
                 data_provenance="synthetic"
             )
             db.add(po)
-            db.flush()
 
             po_total = 0.0
             for prod in product_entities[:3]:
-                # Find matching supplier product
-                sp = db.query(SupplierProduct).filter_by(supplier_id=primary_houston.id, product_id=prod.id).first()
+                sp = houston_sp_map.get(prod.id)
                 item_price = round(sp.price * random.uniform(0.98, 1.02), 2) if sp else 18.50
                 qty = random.choice([1500.0, 2500.0, 4000.0])
                 po_total += qty * item_price
@@ -225,7 +227,7 @@ def seed_synthetic_data():
 
         # Create historical delivered POs across Midwest and Southeast suppliers
         for supp in supplier_entities[1:]:
-            supp_sps = db.query(SupplierProduct).filter_by(supplier_id=supp.id).all()
+            supp_sps = supp_sp_map.get(supp.id, [])
             for i in range(random.randint(2, 4)):
                 po_date = now - timedelta(days=random.randint(25, 180))
                 po = PurchaseOrder(
@@ -236,7 +238,6 @@ def seed_synthetic_data():
                     data_provenance="synthetic"
                 )
                 db.add(po)
-                db.flush()
 
                 po_total = 0.0
                 target_sp = random.choice(supp_sps) if supp_sps else None

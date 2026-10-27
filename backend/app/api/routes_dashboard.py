@@ -113,6 +113,13 @@ async def get_dashboard_summary(db: AsyncSession = Depends(get_async_db)):
         select(SupplierProfile.data_provenance, func.count(SupplierProfile.id)).group_by(SupplierProfile.data_provenance)
     )
     prov_counts = {row[0]: row[1] for row in supp_res.all()}
+
+    from app.models.supplier import Supplier
+    legacy_supp_res = await db.execute(
+        select(Supplier.data_provenance, func.count(Supplier.id)).group_by(Supplier.data_provenance)
+    )
+    for row in legacy_supp_res.all():
+        prov_counts[row[0]] = prov_counts.get(row[0], 0) + row[1]
     total_suppliers = sum(prov_counts.values())
 
     var_res = await db.execute(

@@ -148,11 +148,14 @@ def test_idempotent_signal_scan_and_deduplication():
     """Verify signal scanner executes idempotently without creating duplicate alerts."""
     headers = get_buyer_token()
 
-    # Initial count
+    # Pre-sync any un-scanned telemetry events
+    client.post("/api/v1/disruptions/scan", headers=headers)
+
+    # Baseline count after initial sync
     list_before = client.get("/api/v1/disruptions/alerts", headers=headers).json()
     initial_count = list_before["total_count"]
 
-    # Trigger scan
+    # Trigger scan again - must be strictly idempotent
     scan_res = client.post("/api/v1/disruptions/scan", headers=headers)
     assert scan_res.status_code == 200, scan_res.text
     scan_data = scan_res.json()

@@ -1,16 +1,20 @@
 """Inventory and safety stock SQLAlchemy models."""
 
-from sqlalchemy import String, Float, ForeignKey
+from typing import TYPE_CHECKING
+from sqlalchemy import String, Float, ForeignKey, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, UUIDMixin, TimestampMixin
+
+if TYPE_CHECKING:
+    from app.models.product import Product
 
 
 class Inventory(Base, UUIDMixin, TimestampMixin):
     """Warehouse inventory tracking with safety stock threshold."""
     __tablename__ = "inventory"
 
-    product_id: Mapped[str] = mapped_column(String(36), ForeignKey("products.id", ondelete="CASCADE"), nullable=False, index=True)
+    product_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("products.id", ondelete="CASCADE"), nullable=False, index=True)
     warehouse_id: Mapped[str] = mapped_column(String(100), default="WH-MAIN", nullable=False, index=True)
     quantity: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     safety_stock: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
