@@ -609,7 +609,7 @@ def get_enterprise_kpis(
     for d in alerts_query:
         supp_name = "Supply Chain Network"
         if d.supplier_id:
-            s_obj = all_suppliers.get(d.supplier_id)
+            s_obj = all_suppliers.get(str(d.supplier_id))
             if s_obj:
                 supp_name = f"{s_obj.name} • {s_obj.location}"
 
@@ -1115,7 +1115,7 @@ def get_component_commercial_360(
     if buyer_org_id:
         negs = db.query(Negotiation).filter(Negotiation.buyer_org_id == buyer_org_id, Negotiation.component_id == comp.id).all()
         for n in negs:
-            supp = all_suppliers.get(n.supplier_profile_id)
+            supp = all_suppliers.get(n.supplier_profile_id) if n.supplier_profile_id else None
             negotiation_items.append({
                 "negotiation_id": n.id,
                 "supplier_name": supp.name if supp else "Supplier",
